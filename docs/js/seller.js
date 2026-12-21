@@ -9,6 +9,12 @@ const { S } = D;
 export const LABEL = { draft: 'Not paid yet', pending: 'Being checked', live: 'Live', rejected: 'Needs changes', expired: 'Ended', sold: 'Sold' };
 /** The package picked on the main page, if any. */
 const chosen = () => PLANS.find(x => x.id === sessionStorage.getItem('plan'));
+/** A posted advert can be edited one part at a time: only these fields are shown, checked and saved. */
+const PARTS = {
+  photos: { name: 'Edit photos', fields: [] },
+  car: { name: 'Edit car details', fields: ['make', 'model', 'year', 'mileage', 'gearbox', 'fuel', 'body', 'colour', 'description'] },
+  contact: { name: 'Edit price and contact', fields: ['price', 'negotiable', 'phone', 'whatsapp', 'town'] },
+};
 export const chip = st => html`<span class="chip ${st}">${LABEL[st]}</span>`;
 const paidUp = l => creditOf(l) > 0 || ms(l.expiresAt) > Date.now();
 /** A payment waiting for the admin; only the newest one matters for messages. */
@@ -52,25 +58,27 @@ function row(l, pay) {
     <div class="acts">
       ${!waiting && !paidUp(l) && ['draft', 'rejected', 'pending', 'expired'].includes(st) && l.photos.length > 0 && html`<a class="btn small" href="#/pay/${l.id}">${st === 'expired' ? 'Add time' : 'Pay'}</a>`}
       ${!waiting && st === 'live' && html`<a class="btn small quiet" href="#/pay/${l.id}">Add time</a>`}
-      <a href="#/sell/${l.id}">Edit</a>
+      ${l.photos.length ? Object.entries(PARTS).map(([k, x]) => html`<a href="#/sell/${l.id}/${k}">${x.name}</a>`) : html`<a href="#/sell/${l.id}">Finish advert</a>`}
       ${st === 'live' && html`<button class="link" data-do="price">Change price</button><button class="link" data-do="sold">Mark as sold</button>`}
       <button class="link" data-do="remove">Delete</button></div><div class="ask"></div></div></article>`;
 }
 
-export async function edit(el, [id]) {
+export async function edit(el, [id, only]) {
   const isNew = !id || id === 'new', [l, pays] = isNew ? [null, []] : await Promise.all([D.getCar(id), D.myPayments()]);
   if (!isNew && l?.ownerUid !== S.user.uid) return missing(el);
+  const part = l && Object.hasOwn(PARTS, only || '') ? PARTS[only] : null, shows = k => !part || part === PARTS[k];
   const p = S.profile, v = l || { phone: p.phone, whatsapp: p.whatsapp, town: p.town, photos: [] };
   const inQueue = !!l && (l.status === 'pending' || paymentFor(l, pays)?.status === 'submitted');
   // Each picture is either already in Drive ({ id }) or waiting to be sent ({ data }).
   let pics = v.photos.map(x => ({ id: x })), draftId = l?.id, thumb = null;
-  put(el, html`<div class="wrap form"><h1>${isNew ? 'Sell your car' : 'Edit ' + carTitle(l)}</h1>
+  put(el, html`<div class="wrap form"><h1>${isNew ? 'Sell your car' : part ? part.name : 'Edit ' + carTitle(l)}</h1>
+    ${part && html`<p>${carTitle(l)}. Everything else on the advert stays as it is.</p>`}
     ${isNew && chosen() && html`<p class="note">You chose ${chosen().name} for ${money(S.settings.plans[chosen().id].price)}. You can still change this when you pay.</p>`}
     ${l && statusOf(l) === 'live' && html`<p class="note">Saving sends this advert back for checking, and it is hidden until approved. To change only the price, use “Change price” under <a href="#/my-cars">My cars</a>.</p>`}
     ${l?.status === 'rejected' && l.rejectReason && html`<p class="note">Please fix: ${l.rejectReason}</p>`}
     <form novalidate>
-      <fieldset><legend>Photos</legend><p id="pcount"></p><div class="pics"></div><small class="err" id="e-photos"></small></fieldset>
-      <fieldset class="cols"><legend>The car</legend>
+      <fieldset ${!shows('photos') && html`hidden`}><legend>Photos</legend><p id="pcount"></p><div class="pics"></div><small class="err" id="e-photos"></small></fieldset>
+      <fieldset class="cols" ${!shows('car') && html`hidden`}><legend>The car</legend>
         ${field('Make', 'make', select('make', Object.keys(MAKES), v.make, 'Choose the make'))}
         ${field('Model', 'model', input('model', v.model, html`list="models" maxlength="60" autocomplete="off" placeholder="For example: Hilux 2.8 GD-6"`))}<datalist id="models"></datalist>
         ${field('Year', 'year', input('year', v.year, html`inputmode="numeric" maxlength="4"`))}
@@ -80,13 +88,13 @@ export async function edit(el, [id]) {
         ${field('Body type', 'body', select('body', BODIES, v.body, 'Choose'))}
         ${field('Colour', 'colour', input('colour', v.colour, html`maxlength="30"`))}
         ${field('Description', 'description', html`<textarea id="f-description" name="description" rows="6" maxlength="3000">${v.description || ''}</textarea>`, { wide: true, hint: 'Service history, extras, tyres, licence expiry, and any faults.' })}</fieldset>
-      <fieldset class="cols"><legend>Price and contact</legend>
+      <fieldset class="cols" ${!shows('contact') && html`hidden`}><legend>Price and contact</legend>
         ${field('Price in N$', 'price', input('price', v.price, html`inputmode="numeric"`))}
         <label class="tick"><input type="checkbox" name="negotiable" ${v.negotiable !== false && html`checked`}> Price is negotiable</label>
         ${field('Phone', 'phone', input('phone', v.phone, html`type="tel" maxlength="25"`))}
         ${field('WhatsApp, if different', 'whatsapp', input('whatsapp', v.whatsapp, html`type="tel" maxlength="25"`))}
         ${field('Town where the car is', 'town', select('town', TOWNS, v.town, 'Choose a town'))}</fieldset>
-      <button class="btn full">${l && paidUp(l) ? 'Save and send for checking' : inQueue ? 'Save' : 'Save and continue to payment'}</button></form></div>`);
+      <button class="btn full">${l && paidUp(l) ? 'Save and send for checking' : inQueue ? 'Save' : 'Save and continue to payment'}</button>${l && html`<div class="acts"><a href="#/my-cars">Cancel</a></div>`}</form></div>`);
   const f = $('form', el);
   const models = () => put($('#models', el), (MAKES[f.make.value] || []).map(m => html`<option value="${m}"></option>`));
   models(); f.make.onchange = models;
@@ -116,12 +124,13 @@ export async function edit(el, [id]) {
 
   f.onsubmit = e => {
     e.preventDefault();
-    const n = values(f), car = {
+    const n = values(f), all = {
       make: n.make, model: n.model, year: parseAmount(n.year), price: parseAmount(n.price), mileage: parseAmount(n.mileage), negotiable: f.negotiable.checked,
       gearbox: n.gearbox, fuel: n.fuel, body: n.body, colour: n.colour, town: n.town, description: n.description, phone: n.phone, whatsapp: n.whatsapp,
       sellerName: S.profile.name, sellerType: S.profile.sellerType,
     };
-    const errs = checkCar(car), few = !pics.length ? 'Add at least one photo.' : pics.length > MAX_PHOTOS ? `Remove ${pics.length - MAX_PHOTOS} photo(s). An advert can have ${MAX_PHOTOS}.` : '';
+    const mine = o => part ? Object.fromEntries(Object.entries(o).filter(([k]) => part.fields.includes(k))) : o;
+    const car = mine(all), errs = mine(checkCar(all)), few = !shows('photos') ? '' : !pics.length ? 'Add at least one photo.' : pics.length > MAX_PHOTOS ? `Remove ${pics.length - MAX_PHOTOS} photo(s). An advert can have ${MAX_PHOTOS}.` : '';
     const ok = showErrors(f, errs); $('#e-photos', el).textContent = few;
     if (!ok || few) { if (few && ok) $('.pics', el).scrollIntoView({ block: 'center' }); toast('Please fix the marked fields.', true); return; }
     busy($('form > .btn', el), 'Saving…', async say => {
@@ -133,9 +142,9 @@ export async function edit(el, [id]) {
       const failed = (await Promise.allSettled([send1(), send1(), send1()])).find(r => r.status === 'rejected');
       if (failed) throw failed.reason;
       say('Saving…');
-      if (pics[0].data) thumb = await D.shrink(await (await fetch(pics[0].data)).blob(), 480, .6);
+      if (pics[0]?.data) thumb = await D.shrink(await (await fetch(pics[0].data)).blob(), 480, .6);
       const ids = pics.map(x => x.id), paid = l && paidUp(l), send = paid || inQueue;
-      await D.saveCar(draftId, { ...car, photos: ids, status: send ? 'pending' : 'draft' }, thumb);
+      await D.saveCar(draftId, { ...car, ...(shows('photos') && { photos: ids }), status: send ? 'pending' : 'draft' }, thumb);
       (l?.photos || []).filter(x => !ids.includes(x)).forEach(x => D.removePhoto(draftId, x).catch(console.warn));
       if (send) { if (l.status !== 'pending') D.notify('review', draftId); toast('Saved. We will check it and publish it.'); location.hash = '#/my-cars'; }
       else location.hash = '#/pay/' + draftId;
