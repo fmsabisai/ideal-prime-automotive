@@ -55,7 +55,7 @@ export function profile(el, _, params) {
   put(el, html`<div class="wrap narrow"><h1>${first ? 'Finish your account' : 'Your account'}</h1><p>${S.user.email}</p>
     <form novalidate>${profileFields(S.profile || { name: S.user.displayName })}<button class="btn full">Save</button></form>
     ${!first && html`<p class="meta">Changes here apply to new adverts. To change the number on an existing advert, edit that advert.</p>`}
-    <p><button class="link" id="out">Log out</button></p>
+    <p><button class="btn quiet" id="out">Log out</button></p>
     <details class="danger"><summary>Delete my account</summary><p>This removes your login, your details and all your adverts with their photos. Any paid time left is lost. It cannot be undone. We keep payment records for our accounts.</p>
       <form id="del" novalidate>${D.hasPassword() ? field('Your password', 'password', input('password', '', html`type="password" autocomplete="current-password"`)) : html`<p>Google will ask you to confirm it is you.</p>`}
       <button class="btn full">Delete my account for good</button></form></details></div>`);

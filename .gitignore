@@ -8,3 +8,4 @@ node_modules/
 *.jks
 KEYSTORE-INFO*
 *-debug.log
+docs/downloads/ideal-prime-test.apk

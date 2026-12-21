@@ -146,10 +146,10 @@ const KINDS = {
 export function openShare(l, url) {
   const box = document.createElement('dialog'), title = carTitle(l), text = `${title}, ${money(l.price)}. ${url}`, made = {}, stop = new AbortController();
   box.className = 'share'; box.setAttribute('aria-labelledby', 'share-t');
-  put(box, html`<div class="row"><h2 id="share-t">Share this car</h2><button class="link" data-x>Close</button></div>
+  put(box, html`<div class="row"><h2 id="share-t">Share this car</h2><button class="x" data-x aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
     <div class="kinds" role="group" aria-label="What to share">${Object.entries(KINDS).map(([k, v]) => html`<button type="button" data-kind="${k}" aria-pressed="false">${v.name}</button>`)}</div>
     <p class="meta" id="share-h"></p><div class="stage"><p role="status"></p></div>
-    <div class="go"><button class="btn" data-send hidden>Share</button><button class="btn quiet" data-save disabled>Save to device</button><button class="link" data-copy>Copy link only</button></div>`);
+    <div class="go"><button class="btn" data-send hidden>Share</button><button class="btn quiet" data-save disabled>Save to device</button><button class="btn quiet" data-copy>Copy link only</button></div>`);
   document.body.append(box);
   const stage = $('.stage', box), send = $('[data-send]', box), save = $('[data-save]', box); let kind, prep;
   const close = () => box.close(); addEventListener('hashchange', close);

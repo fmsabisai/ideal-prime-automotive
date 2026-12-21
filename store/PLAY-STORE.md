@@ -17,7 +17,7 @@ Google re-signs the app with its own key. In Play Console open the app signing p
 
 - **App name:** Ideal Prime Automotive
 - **Category:** Auto & Vehicles
-- **Email:** idealprime@gmail.com
+- **Email:** wshaumbwa@gmail.com
 - **Privacy policy:** https://ideal-prime-automotive.web.app/privacy.html
 - **Account deletion link:** https://ideal-prime-automotive.web.app/privacy.html#delete
 - **Icon:** `icon-512.png`. **Feature graphic:** `feature-graphic.png`. **Phone screenshots:** `screenshot-1` to `screenshot-4`.

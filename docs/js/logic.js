@@ -18,7 +18,7 @@ export const DEFAULT_SETTINGS = {
     { name: 'Bank transfer (EFT)', on: false, details: '' },
   ],
   contactPhone: '0810387732',
-  contactEmail: 'idealprime@gmail.com',
+  contactEmail: 'wshaumbwa@gmail.com',
   instagram: 'ideal_prime_automotive_cc',
 };
 

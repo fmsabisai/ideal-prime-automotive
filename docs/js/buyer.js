@@ -1,7 +1,7 @@
 // Pages anyone can open without an account.
 import { html, $, $$, put, card, photo, field, input, select, options, date, values, busy } from './ui.js';
 import { S, liveCars, getCar } from './data.js';
-import { inApp } from './native.js';
+import { inApp, oldApp } from './native.js';
 import { MAKES, TOWNS, BODIES, FUELS, GEARS, MAX_PHOTOS, PLANS, applyFilters, statusOf, carTitle, money, group, waLink, telLink, intlPhone, ms } from './logic.js';
 
 const PRICES = [50000, 75000, 100000, 150000, 200000, 300000, 400000, 500000, 750000, 1000000];
@@ -48,10 +48,11 @@ export async function home(el) {
       ${field('Top price', 'maxPrice', html`<select id="f-maxPrice" name="maxPrice">${priceOptions('', 'Any price')}</select>`)}
       <button class="btn">Search cars</button><div id="ml">${modelList('')}</div>
     </form></div></section>
+  ${oldApp() && appBand()}
   ${recent(cars)}
   ${packages()}
   ${makes.length > 0 && html`<section class="wrap"><h2>Browse by make</h2><div class="makes">${makes.map(([m, n]) => html`<a href="#/cars?make=${encodeURIComponent(m)}">${m} <span>${n}</span></a>`)}</div></section>`}
-  ${appBand()}`);
+  ${!oldApp() && appBand()}`);
   $$('[data-plan]', el).forEach(b => { b.onclick = () => sessionStorage.setItem('plan', b.dataset.plan); }); // the payment page starts with this one
   roll(el);
   const f = $('form', el);
@@ -145,8 +146,8 @@ export function help(el) {
 const APK = 'https://fmsabisai.github.io/ideal-prime-automotive/downloads/ideal-prime-automotive.apk';
 /** Nothing to offer to someone who is already inside the app. */
 const appBand = here => !inApp() && html`<section class="${here ? '' : 'wrap'}"><div class="getapp">
-  <img src="img/app-qr.svg" alt="QR code that downloads the Android app" width="180" height="180"><div><h2>Get the Android app</h2><p>Scan the code with your phone camera, or tap the button if you are on your phone. Free, about 1.5 MB.</p>
-  <p class="row2"><a class="btn" href="${APK}">Download for Android</a>${!here && html`<a class="more" href="#/app">How to install it</a>`}</p></div></div></section>`;
+  <img src="img/app-qr.svg" alt="QR code that downloads the Android app" width="180" height="180"><div><h2>${oldApp() ? 'Update your app' : 'Get the Android app'}</h2><p>${oldApp() ? 'A new version is ready. Tap the button, then open the file to update. You may need to log in again.' : 'Scan the code with your phone camera, or tap the button if you are on your phone. Free, about 4 MB.'}</p>
+  <p class="row2"><a class="btn" href="${APK}">${oldApp() ? 'Update now' : 'Download for Android'}</a>${!here && html`<a class="btn quiet" href="#/app">How to install it</a>`}</p></div></div></section>`;
 export function app(el) {
   put(el, html`<div class="wrap text"><h1>Android app</h1><p>Everything on this site, opened from its own icon on your phone.</p>${appBand(true)}
     <h2>How to install it</h2><ol><li>Scan the code, or tap Download for Android. The download starts straight away.</li><li>Open the downloaded file.</li><li>If your phone asks, allow your browser to install apps, then go back and tap Install.</li></ol>

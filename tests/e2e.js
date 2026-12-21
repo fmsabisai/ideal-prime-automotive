@@ -117,6 +117,12 @@ try {
   await m.go('car/' + id); await m.getByRole('button', { name: 'Share this car' }).click(); await m.locator('[data-send]:not([hidden])').waitFor(); await m.locator('[data-send]').click(); await m.locator('[data-save]').click(); await m.waitForFunction(() => window.sent.length === 2);
   const sent = await m.evaluate(() => window.sent); assert.deepEqual(sent.map(x => [x.do, x.type]), [['share', 'image/png'], ['save', 'image/png']]); assert.ok(sent.every(x => x.data > 50000)); await m.context().close(); step('in the app: phone Google login, seller only, share and save');
 
+  // Version 1 of the app is offered the update
+  const v1c = await br.newContext({ viewport: { width: 360, height: 780 }, userAgent: 'Mozilla/5.0 (Linux; Android 14) Chrome/130 Mobile' }), v1 = await v1c.newPage();
+  await v1.addInitScript(() => { const real = window.matchMedia.bind(window); window.matchMedia = q => q.includes('standalone') ? { matches: true } : real(q); });
+  await v1.goto(URL_); await v1.getByRole('heading', { name: 'Update your app' }).waitFor(); assert.equal(await v1.getByRole('link', { name: 'Update now' }).count(), 1); await v1c.close();
+  assert.equal(await b.getByRole('link', { name: 'wshaumbwa@gmail.com' }).count(), 1); step('old app is offered the update; footer email');
+
   // Live seller actions
   await s.go('my-cars'); await s.getByText('14 days left').waitFor(); await s.getByText('Change price').click(); await s.getByLabel('New price in N$').fill('370000'); await s.getByRole('button', { name: 'Save price' }).click(); await s.getByText('N$370 000').waitFor(); await chip(s, 'Live');
   await s.getByRole('link', { name: 'Add time' }).click(); await s.getByText('30 days').click(); await s.getByLabel('How will you pay?').selectOption('PayToday'); await s.getByLabel('Name or number you paid from').fill('Anna'); await s.locator('#f-proof').setInputFiles(await pic(90, 'proof2')); assert.match(await s.locator('.total').innerText(), /N\$300/); await save(); await s.getByText('checking your payment for more time').waitFor();
