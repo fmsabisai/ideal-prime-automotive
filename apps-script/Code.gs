@@ -86,7 +86,7 @@ function ownsCar_(user, listingId) {
 function upload_(user, req) {
   const car = id_(req.listingId), proof = req.kind === 'proof';
   limit_('up:' + user.uid, 90);
-  ownsCar_(user, car);
+  if (proof || !isAdmin_(user)) ownsCar_(user, car); // the admin may replace a car photo, never a proof
   if (String(req.data || '').length > MAX_BYTES * 1.4) throw new Error('This file is too large.');
   const bytes = Utilities.base64Decode(String(req.data || ''));
   const at = function (i) { return bytes[i] & 255; };

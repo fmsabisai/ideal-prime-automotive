@@ -72,6 +72,7 @@ try {
   const err = await c.evaluate(async ([id, proof, photo]) => { const D = await import('/js/data.js'); const t = f => f().then(() => 'ALLOWED', e => e.message); return [await t(() => D.getProof(proof)), await t(() => D.uploadFile('car', id, '/9j/AAAA')), await t(() => D.removePhoto(id, photo)), await t(() => D.removePhoto(id, proof))]; }, [id, proof[0], [...files.keys()][0]]);
   assert.ok(err.every(e => e !== 'ALLOWED'), err.join()); await c.go('admin'); await c.getByText('Admin only').waitFor(); await c.go('sell/' + id); await c.getByText('We could not find that').waitFor(); await c.context().close(); step('other accounts are kept out: ' + err.join(' | '));
 
+  const adm = await a.evaluate(async id => { const D = await import('/js/data.js'); const f = await D.uploadFile('car', id, '/9j/AAAA'); await D.removePhoto(id, f); return D.uploadFile('proof', id, '/9j/AAAA').then(() => 'ALLOWED', e => e.message); }, id); assert.match(adm, /another account/); step('admin may upload a car photo, never a proof');
   // Admin rejects the advert, seller fixes it, admin publishes
   await a.go('admin');
   await a.getByRole('heading', { name: '2019 Toyota Hilux 2.8 GD-6' }).waitFor(); await a.getByText('Show proof of payment').click(); await a.locator('.proof img').waitFor(); await a.shot('05-admin-queue');
