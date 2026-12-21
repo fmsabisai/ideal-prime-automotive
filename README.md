@@ -2,7 +2,7 @@
 
 A car advertising site for Namibia. Sellers pay per car, per week. The admin checks each payment and advert before it goes live.
 
-- Site: `docs/` (GitHub Pages, no build step)
+- Site: `docs/`, no build step, published to both https://ideal-prime-automotive.web.app and https://fmsabisai.github.io/ideal-prime-automotive/
 - Accounts and adverts: Firebase Authentication and Firestore (`firestore.rules`)
 - Photos, proofs of payment and email alerts: Google Drive through `apps-script/Code.gs`
 - Design decisions: `design/`
@@ -30,6 +30,8 @@ npm run dev          # http://localhost:5055, admin boss@example.com / secret123
 5. **Drive**: at script.google.com create a project with `Code.gs` and `appsscript.json`. Run `setup` once, set the script property `ADMIN_EMAIL`, then Deploy > New deployment > Web app (execute as me, access anyone). Put the `/exec` address in `PHOTO_API` in `docs/js/config.js`.
 6. **GitHub**: push, then Settings > Pages > branch `main`, folder `/docs`.
 7. **The admin must log in once before any seller pays.** That first login saves the prices that payments are checked against. Then check the wallet number and prices under Admin > Prices and payment details.
+
+**Publishing changes:** `git push` updates GitHub Pages; `firebase deploy --only hosting --project ideal-prime-automotive` updates the Firebase link. Do both.
 
 After changing `Code.gs`, use Manage deployments > Edit > New version so the address stays the same.
 
