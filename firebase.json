@@ -2,7 +2,8 @@
   "hosting": {
     "public": "docs",
     "ignore": [
-      "**/.*"
+      "**/.nojekyll",
+      "**/.DS_Store"
     ],
     "headers": [
       {

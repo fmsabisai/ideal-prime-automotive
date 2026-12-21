@@ -30,6 +30,7 @@ service cloud.firestore {
         && str(request.resource.data.whatsapp, 25) && str(request.resource.data.town, 40)
         && request.resource.data.sellerType in ['Private seller', 'Dealer']
         && request.resource.data.email == request.auth.token.email;
+      allow delete: if signedIn() && request.auth.uid == uid;
     }
 
     function carShape(d) {

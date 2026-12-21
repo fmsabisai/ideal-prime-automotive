@@ -86,4 +86,5 @@ test('settings, admins and profiles', async () => {
   await no(setDoc(doc(A, 'admins/a@x.na'), {})); await no(setDoc(doc(admin, 'admins/c@x.na'), {})); await no(getDoc(doc(A, 'admins/boss@x.na')));
   const u = { name: 'Anna', phone: '081', whatsapp: '', town: 'Oshakati', sellerType: 'Dealer', email: 'a@x.na', createdAt: t0 };
   await yes(setDoc(doc(A, 'users/a'), u)); await no(setDoc(doc(B, 'users/a'), u)); await no(getDoc(doc(B, 'users/a'))); await yes(getDoc(doc(admin, 'users/a')));
+  await no(deleteDoc(doc(B, 'users/a'))); await yes(deleteDoc(doc(A, 'users/a')));
 });

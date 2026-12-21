@@ -113,6 +113,7 @@ fieldset { border: 0; border-top: 1px solid var(--line); margin: 0 0 1rem; paddi
 .stage { display: grid; place-content: center; justify-items: center; height: min(27rem, 52dvh); margin: .6rem 0 .9rem; background: var(--wash); border-radius: 8px; text-align: center; overflow: hidden; } .stage img, .stage video { height: min(27rem, 52dvh); width: auto; aspect-ratio: 9/16; } .stage p { padding: 0 1rem; } .stage progress { width: 12rem; accent-color: var(--red); }
 .go { display: grid; gap: .5rem; } .go .link { justify-self: center; } [hidden] { display: none !important; }
 
+.danger { margin-top: 1.5rem; border-top: 1px solid #d9d9de; padding-top: 1rem; } .danger summary { cursor: pointer; min-height: 32px; }
 #toast { position: fixed; left: 50%; bottom: 1.25rem; transform: translate(-50%, 200%); background: var(--ink); color: #fff; padding: .85rem 1.25rem; border-radius: 8px; border: 1px solid #55555c; max-width: min(34rem, calc(100vw - 2rem)); width: max-content; z-index: 20; visibility: hidden; transition: transform .2s; } #toast.show { transform: translate(-50%, 0); visibility: visible; } #toast.bad { background: var(--red-dark); border-color: #fff; }
 
 @media (min-width: 700px) {

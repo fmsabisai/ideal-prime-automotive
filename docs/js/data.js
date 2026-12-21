@@ -53,6 +53,17 @@ export async function saveProfile(p) {
   await F.setDoc(at('users', u.uid), d); S.profile = d;
 }
 
+export const hasPassword = () => auth.currentUser.providerData.some(p => p.providerId === 'password');
+/** Removes the person's adverts, photos, profile and login. Payment records stay, as the terms explain. */
+export async function deleteAccount(password) {
+  const u = auth.currentUser;
+  // Proving who they are comes first: Firebase would otherwise refuse the last step, after the adverts were gone.
+  if (hasPassword()) await A.reauthenticateWithCredential(u, A.EmailAuthProvider.credential(u.email, password));
+  else await A.reauthenticateWithPopup(u, new A.GoogleAuthProvider());
+  for (const l of await myCars()) await deleteCar(l);
+  await F.deleteDoc(at('users', u.uid)); await A.deleteUser(u);
+}
+
 /* ---------- adverts: buyers ---------- */
 const KEY = 'cars-v1', FRESH = 5 * 60 * 1000;
 export function forgetCars() { try { sessionStorage.removeItem(KEY); } catch { /* private mode */ } }

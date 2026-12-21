@@ -55,11 +55,19 @@ export function profile(el, _, params) {
   put(el, html`<div class="wrap narrow"><h1>${first ? 'Finish your account' : 'Your account'}</h1><p>${S.user.email}</p>
     <form novalidate>${profileFields(S.profile || { name: S.user.displayName })}<button class="btn full">Save</button></form>
     ${!first && html`<p class="meta">Changes here apply to new adverts. To change the number on an existing advert, edit that advert.</p>`}
-    <button class="link" id="out">Log out</button></div>`);
+    <p><button class="link" id="out">Log out</button></p>
+    <details class="danger"><summary>Delete my account</summary><p>This removes your login, your details and all your adverts with their photos. Any paid time left is lost. It cannot be undone. We keep payment records for our accounts.</p>
+      <form id="del" novalidate>${D.hasPassword() ? field('Your password', 'password', input('password', '', html`type="password" autocomplete="current-password"`)) : html`<p>Google will ask you to confirm it is you.</p>`}
+      <button class="btn full">Delete my account for good</button></form></details></div>`);
   const f = $('form', el);
   f.onsubmit = e => {
     e.preventDefault(); const v = values(f);
     if (showErrors(f, checkProfile(v))) busy($('form .btn', el), 'Saving…', async () => { await D.saveProfile(v); toast('Saved.'); if (first) leave(params); });
+  };
+  const del = $('#del', el);
+  del.onsubmit = e => {
+    e.preventDefault(); const pw = del.password?.value;
+    if (showErrors(del, D.hasPassword() && !pw ? { password: 'Enter your password.' } : {})) busy($('.btn', del), 'Deleting…', async () => { await D.deleteAccount(pw); location.hash = '#/'; toast('Your account has been deleted.'); });
   };
   $('#out', el).onclick = async () => { location.hash = '#/'; await D.logout(); };
   return 'Your account';

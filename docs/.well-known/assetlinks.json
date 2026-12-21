@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.web.ideal_prime_automotive.twa",
+      "sha256_cert_fingerprints": [
+        "6E:9E:43:45:05:0D:6A:DF:7D:21:EA:77:58:26:E8:37:9F:52:BF:B9:7E:6F:46:12:C5:91:04:BC:86:6C:89:EA"
+      ]
+    }
+  }
+]

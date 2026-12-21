@@ -117,12 +117,19 @@ export function help(el) {
     <p><a class="btn" href="#/sell/new">Sell your car</a></p></div>`);
   return 'How it works';
 }
+export function app(el) {
+  put(el, html`<div class="wrap text"><h1>Android app</h1><p>Everything on this site, opened from its own icon on your phone. It is free and about 1.5 MB.</p>
+    <p><a class="btn" href="https://github.com/fmsabisai/ideal-prime-automotive/raw/main/android/ideal-prime-automotive.apk">Download for Android</a></p>
+    <h2>How to install it</h2><ol><li>Tap the button above on your Android phone.</li><li>Open the downloaded file.</li><li>If your phone asks, allow your browser to install apps, then go back and tap Install.</li></ol>
+    <p>Your phone may warn you because the app did not come from the Play Store. Only install it from this page.</p><p>On an iPhone, open this site in Safari, tap Share, then Add to Home Screen.</p></div>`);
+  return 'Android app';
+}
 export function terms(el) {
   put(el, html`<div class="wrap text"><h1>Terms and privacy</h1>
     <h2>Adverts</h2><p>Ideal Prime Automotive Cc advertises cars for their sellers. The sale is between the buyer and the seller. We check adverts before publishing them, but we do not inspect the cars and cannot guarantee their condition or ownership.</p>
     <p>Sellers must own the car or have permission to sell it, and must describe it honestly with their own photos. We may refuse or remove an advert and will give the reason.</p>
     <h2>Payment</h2><p>Advertising is paid per car, per week, in advance. Paid time starts when the advert goes live. If we refuse an advert after confirming payment, you can fix it and use the time you paid for. For refunds, contact us.</p>
     <h2>Your information</h2><p>Your name, phone numbers, town and car details appear on your public adverts. Your email address and proof of payment are seen only by you and Ideal Prime Automotive. Accounts and adverts are stored with Google Firebase, and photos with Google Drive.</p>
-    <p>You can delete your adverts yourself. To delete your account, contact us at <a href="mailto:${S.settings.contactEmail}">${S.settings.contactEmail}</a>.</p></div>`);
+    <p>You can delete your adverts under My cars, and your whole account under Account. We keep payment records for our accounts. <a href="privacy.html">Read the full privacy policy</a>.</p></div>`);
   return 'Terms and privacy';
 }

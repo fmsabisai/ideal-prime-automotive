@@ -4,4 +4,7 @@ node_modules/
 .firebase/
 *.log
 .env*
+*.keystore
+*.jks
+KEYSTORE-INFO*
 *-debug.log

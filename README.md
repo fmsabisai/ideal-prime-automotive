@@ -35,6 +35,16 @@ npm run dev          # http://localhost:5055, admin boss@example.com / secret123
 
 After changing `Code.gs`, use Manage deployments > Edit > New version so the address stays the same.
 
+## Android app
+
+The app opens the Firebase site full screen, so website changes reach it without a new version. Rebuild only to change its name, icon or settings.
+
+- Download: `android/ideal-prime-automotive.apk`, linked from the site at `#/app`
+- Rebuild: `bash android/build.sh`
+- Play Store: `store/PLAY-STORE.md`
+- The signing key is in `~/android-build` and never in this repo. Back it up: without it, installed copies cannot be updated.
+- Do not put the APK under `docs/`: free Firebase Hosting refuses APK files.
+
 ## Limits to know
 
 - Browse loads the newest 400 live cars.

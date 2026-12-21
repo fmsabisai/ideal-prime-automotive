@@ -8,7 +8,7 @@ import * as seller from './seller.js';
 import * as admin from './admin.js';
 
 const routes = {
-  '': buyer.home, cars: buyer.browse, car: buyer.car, help: buyer.help, terms: buyer.terms,
+  '': buyer.home, cars: buyer.browse, car: buyer.car, help: buyer.help, terms: buyer.terms, app: buyer.app,
   login: account.login, account: account.profile,
   sell: seller.edit, pay: seller.pay, 'my-cars': seller.dashboard, admin: admin.desk,
 };
@@ -22,7 +22,7 @@ function shell(page) {
   put($('#foot'), html`<div class="wrap foot"><div><img src="icons/mark-white.png" alt="" width="545" height="273"><p><b>Ideal Prime Automotive Cc</b><br>Quality assured</p></div>
     <ul><li><a href="${telLink(c.contactPhone)}">${c.contactPhone}</a></li><li><a href="${waLink(c.contactPhone, msg)}" target="_blank" rel="noopener">WhatsApp us</a></li>
     <li><a href="mailto:${c.contactEmail}">${c.contactEmail}</a></li><li><a href="https://instagram.com/${c.instagram}" target="_blank" rel="noopener">Instagram</a></li></ul>
-    <ul><li><a href="#/cars">Browse cars</a></li><li><a href="#/sell/new">Sell your car</a></li><li><a href="#/help">How it works</a></li><li><a href="#/terms">Terms and privacy</a></li></ul></div>`);
+    <ul><li><a href="#/cars">Browse cars</a></li><li><a href="#/sell/new">Sell your car</a></li><li><a href="#/help">How it works</a></li><li><a href="#/terms">Terms and privacy</a></li>${!matchMedia('(display-mode: standalone)').matches && html`<li><a href="#/app">Get the Android app</a></li>`}</ul></div>`);
 }
 
 let turn = 0, booted = false;
