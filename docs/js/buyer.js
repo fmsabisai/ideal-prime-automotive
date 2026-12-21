@@ -94,6 +94,9 @@ export async function browse(el, _, f) {
   return 'Cars for sale';
 }
 
+const icon = d => html`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+const CHAT = icon('M4 20l1.3-4A8 8 0 1 1 8.2 18.8z'), CALL = icon('M5 4h4l1.5 5-2.2 1.4a12 12 0 0 0 5.3 5.3L15 13.5l5 1.5v4a1 1 0 0 1-1 1A15 15 0 0 1 4 5a1 1 0 0 1 1-1z');
+const SHARE = icon('M12 15V4M8 7.5L12 3.5l4 4M5 12v6.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V12'), FLAG = icon('M6 21V4M6 5c4-2.5 7 2 12 0v9c-5 2-8-2.500-12 0');
 export async function car(el, [id]) {
   const l = id && await getCar(id);
   if (!l) return missing(el);
@@ -111,9 +114,9 @@ export async function car(el, [id]) {
     <div class="info"><h1>${t}</h1><p class="price">${money(l.price)}${l.negotiable && html` <small>Negotiable</small>`}</p>
       <dl class="spec">${spec.map(([k, v]) => html`<div><dt>${k}</dt><dd>${v}</dd></div>`)}</dl>
       <div class="contact"><p><b>${l.sellerName}</b> · ${l.sellerType}</p>
-        ${intlPhone(l.whatsapp || l.phone) && html`<a class="btn wa" href="${waLink(l.whatsapp || l.phone, hi)}" target="_blank" rel="noopener">WhatsApp seller</a>`}
-        <a class="btn quiet" href="${telLink(l.phone)}">Call ${l.phone}</a></div>
-      ${st === 'live' && html`<button class="btn quiet full" id="share">Share this car</button>`}<p class="acts"><a href="${waLink(S.settings.contactPhone, 'I want to report this advert: ' + url)}" target="_blank" rel="noopener">Report this advert</a></p></div>
+        ${intlPhone(l.whatsapp || l.phone) && html`<a class="btn wa" href="${waLink(l.whatsapp || l.phone, hi)}" target="_blank" rel="noopener">${CHAT}WhatsApp seller</a>`}
+        <a class="btn quiet" href="${telLink(l.phone)}">${CALL}Call ${l.phone}</a>
+      ${st === 'live' && html`<button class="btn quiet full" id="share">${SHARE}Share this car</button>`}<a class="btn report" href="${waLink(S.settings.contactPhone, 'I want to report this advert: ' + url)}" target="_blank" rel="noopener">${FLAG}Report this advert</a></div></div>
     <div class="about">${l.description && html`<h2>About this car</h2><p class="desc">${l.description}</p>`}
       <h2>Buy safely</h2><ul><li>See and drive the car before you pay anything.</li><li>Check that the registration papers and the seller’s ID match.</li><li>Meet in a public place, and do not send a deposit to hold a car you have not seen.</li></ul>
       ${ms(l.publishedAt) > 0 && html`<p class="meta">Advertised ${date(ms(l.publishedAt))}</p>`}</div></div>`);
