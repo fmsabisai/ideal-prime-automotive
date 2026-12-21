@@ -58,7 +58,7 @@ export function watchPhotos(getThumb) {
   }, true);
 }
 export const card = l => html`<a class="card" href="#/car/${l.id}">
-  <div class="pic">${photo(l, 0, 600, carTitle(l))}${l.package === 'premium' && html`<span class="tag">Featured</span>`}</div>
+  <div class="pic">${photo(l, 0, 600, carTitle(l))}</div>
   <div class="body"><h3>${carTitle(l)}</h3><p class="price">${money(l.price)}</p>
   <p class="meta">${group(l.mileage)} km · ${l.gearbox} · ${l.fuel}</p><p class="meta">${l.town}</p></div></a>`;
 

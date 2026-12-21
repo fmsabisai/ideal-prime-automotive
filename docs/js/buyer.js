@@ -1,15 +1,17 @@
 // Pages anyone can open without an account.
 import { html, $, $$, put, card, photo, field, input, select, options, date, values, busy } from './ui.js';
 import { S, liveCars, getCar } from './data.js';
-import { MAKES, TOWNS, BODIES, FUELS, GEARS, PHOTO_LIMIT, applyFilters, statusOf, carTitle, money, group, waLink, telLink, intlPhone, ms } from './logic.js';
+import { MAKES, TOWNS, BODIES, FUELS, GEARS, MAX_PHOTOS, PLANS, applyFilters, statusOf, carTitle, money, group, waLink, telLink, intlPhone, ms } from './logic.js';
 
 const PRICES = [50000, 75000, 100000, 150000, 200000, 300000, 400000, 500000, 750000, 1000000];
 const go = f => { location.hash = '#/cars?' + new URLSearchParams(Object.entries(f).filter(([, v]) => v)); };
 const priceOptions = (sel, first) => [html`<option value="">${first}</option>`, ...PRICES.map(p => html`<option value="${p}" ${String(p) === sel && html`selected`}>${money(p)}</option>`)];
 const modelList = make => html`<datalist id="models">${(MAKES[make] || []).map(m => html`<option value="${m}"></option>`)}</datalist>`;
 
+const planList = () => PLANS.map(x => html`<div><dt>${x.name}</dt><dd><b>${money(S.settings.plans[x.id].price)}</b></dd></div>`);
+
 export async function home(el) {
-  const cars = applyFilters(await liveCars()), p = S.settings.packages;
+  const cars = applyFilters(await liveCars());
   const counts = {}; cars.forEach(c => { counts[c.make] = (counts[c.make] || 0) + 1; });
   const makes = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 12);
   put(el, html`
@@ -26,9 +28,8 @@ export async function home(el) {
   <section class="wrap"><div class="row"><h2>Latest cars</h2>${cars.length > 0 && html`<a href="#/cars">See all ${cars.length}</a>`}</div>
     ${cars.length ? html`<div class="grid">${cars.slice(0, 12).map(card)}</div>`
       : html`<div class="empty"><h3>The first cars are on their way</h3><p>Selling a car? Yours could be the first one buyers see.</p><a class="btn" href="#/sell/new">Sell your car</a></div>`}</section>
-  <section class="wrap sellband"><div><h2>Sell your car here</h2><p>Post it, pay for the weeks you want, and buyers contact you on WhatsApp or by phone.</p><a class="btn" href="#/sell/new">Sell your car</a></div>
-    <dl><div><dt>Standard</dt><dd><b>${money(p.standard.price)}</b> per week</dd><dd>Up to ${PHOTO_LIMIT.standard} photos</dd></div>
-    <div><dt>Premium</dt><dd><b>${money(p.premium.price)}</b> per week</dd><dd>Up to ${PHOTO_LIMIT.premium} photos, shown first</dd></div></dl></section>${appBand()}`);
+  <section class="wrap sellband"><div><h2>Sell your car here</h2><p>Post it, choose how long to advertise it, and buyers contact you on WhatsApp or by phone. Up to ${MAX_PHOTOS} photos.</p><a class="btn" href="#/sell/new">Sell your car</a></div>
+    <dl>${planList()}</dl></section>${appBand()}`);
   const f = $('form', el);
   f.make.onchange = () => put($('#ml', el), modelList(f.make.value));
   f.onsubmit = e => { e.preventDefault(); go(values(f)); };
@@ -107,12 +108,11 @@ export function missing(el) {
   return 'Not found';
 }
 export function help(el) {
-  const p = S.settings.packages;
   put(el, html`<div class="wrap text"><h1>How it works</h1>
     <h2>Selling</h2><ol><li>Create an account with your name and phone number.</li><li>Add your car: details, price and photos.</li>
-    <li>Choose Standard (${money(p.standard.price)} per week, up to ${PHOTO_LIMIT.standard} photos) or Premium (${money(p.premium.price)} per week, up to ${PHOTO_LIMIT.premium} photos and shown first).</li>
-    <li>Pay by wallet or bank transfer and upload your proof of payment.</li><li>We check the payment and the advert, then publish it. Your paid weeks start when the advert goes live, not before.</li></ol>
-    <h2>While your car is live</h2><p>You can change the price or mark the car as sold at any time. Any other change is checked again before buyers see it, and your paid time keeps running during that check. You can add more weeks whenever you like.</p>
+    <li>Add up to ${MAX_PHOTOS} photos, then choose how long to advertise: ${PLANS.map((x, i) => `${i ? (i === PLANS.length - 1 ? ' or ' : ', ') : ''}${x.name} for ${money(S.settings.plans[x.id].price)}`)}.</li>
+    <li>Pay by wallet or bank transfer and upload your proof of payment.</li><li>We check the payment and the advert, then publish it. Your paid time starts when the advert goes live, not before.</li></ol>
+    <h2>While your car is live</h2><p>You can change the price or mark the car as sold at any time. Any other change is checked again before buyers see it, and your paid time keeps running during that check. You can add more time whenever you like.</p>
     <h2>Buying</h2><p>Browsing is free and needs no account. You deal directly with the seller by WhatsApp or phone.</p>
     <p><a class="btn" href="#/sell/new">Sell your car</a></p></div>`);
   return 'How it works';
@@ -135,7 +135,7 @@ export function terms(el) {
   put(el, html`<div class="wrap text"><h1>Terms and privacy</h1>
     <h2>Adverts</h2><p>Ideal Prime Automotive Cc advertises cars for their sellers. The sale is between the buyer and the seller. We check adverts before publishing them, but we do not inspect the cars and cannot guarantee their condition or ownership.</p>
     <p>Sellers must own the car or have permission to sell it, and must describe it honestly with their own photos. We add our logo to every photo. We may refuse or remove an advert and will give the reason.</p>
-    <h2>Payment</h2><p>Advertising is paid per car, per week, in advance. Paid time starts when the advert goes live. If we refuse an advert after confirming payment, you can fix it and use the time you paid for. For refunds, contact us.</p>
+    <h2>Payment</h2><p>Advertising is paid per car, in advance, for the time you choose. Paid time starts when the advert goes live. If we refuse an advert after confirming payment, you can fix it and use the time you paid for. For refunds, contact us.</p>
     <h2>Your information</h2><p>Your name, phone numbers, town and car details appear on your public adverts. Your email address and proof of payment are seen only by you and Ideal Prime Automotive. Accounts and adverts are stored with Google Firebase, and photos with Google Drive.</p>
     <p>You can delete your adverts under My cars, and your whole account under Account. We keep payment records for our accounts. <a href="privacy.html">Read the full privacy policy</a>.</p></div>`);
   return 'Terms and privacy';

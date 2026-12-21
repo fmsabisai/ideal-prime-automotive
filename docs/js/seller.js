@@ -1,21 +1,21 @@
 // Seller pages: my cars, the advert form, and paying.
 import { html, $, $$, put, photo, field, input, select, busy, values, showErrors, toast, date } from './ui.js';
 import * as D from './data.js';
-import { MAKES, TOWNS, BODIES, FUELS, GEARS, PHOTO_LIMIT, MAX_WEEKS, statusOf, daysLeft, carTitle, money, ms, checkCar, parseAmount, amountDue, payRef } from './logic.js';
+import { MAKES, TOWNS, BODIES, FUELS, GEARS, MAX_PHOTOS, PLANS, creditOf, daysText, statusOf, daysLeft, carTitle, money, ms, checkCar, parseAmount, amountDue, payRef } from './logic.js';
 import { render } from './app.js';
 import { missing } from './buyer.js';
 
 const { S } = D;
 export const LABEL = { draft: 'Not paid yet', pending: 'Being checked', live: 'Live', rejected: 'Needs changes', expired: 'Ended', sold: 'Sold' };
 export const chip = st => html`<span class="chip ${st}">${LABEL[st]}</span>`;
-const paidUp = l => l.creditWeeks > 0 || ms(l.expiresAt) > Date.now();
+const paidUp = l => creditOf(l) > 0 || ms(l.expiresAt) > Date.now();
 /** A payment waiting for the admin; only the newest one matters for messages. */
 const paymentFor = (l, pays) => pays.find(p => p.listingId === l.id);
 
 export async function dashboard(el) {
   const [cars, pays] = await Promise.all([D.myCars(), D.myPayments()]);
   put(el, html`<div class="wrap"><div class="row"><h1>My cars</h1><a class="btn" href="#/sell/new">Add a car</a></div>
-    ${cars.length ? html`<div class="mine">${cars.map(l => row(l, paymentFor(l, pays)))}</div>` : html`<div class="empty"><h3>You have no cars here yet</h3><p>Add your car, choose how many weeks to advertise, and pay by wallet or bank transfer.</p></div>`}</div>`);
+    ${cars.length ? html`<div class="mine">${cars.map(l => row(l, paymentFor(l, pays)))}</div>` : html`<div class="empty"><h3>You have no cars here yet</h3><p>Add your car, choose how long to advertise it, and pay by wallet or bank transfer.</p></div>`}</div>`);
   el.onclick = e => {
     const b = e.target.closest('[data-do]'); if (!b) return;
     const l = cars.find(c => c.id === b.closest('article').dataset.id), box = $('.ask', b.closest('article'));
@@ -41,15 +41,15 @@ function row(l, pay) {
   const line = {
     draft: pay?.status === 'rejected' ? 'Your last payment was not accepted: ' + pay.reason : 'Finish the advert and pay to send it for checking.',
     pending: waiting ? `We are checking your payment of ${money(pay.amount)} and your advert.` : 'We are checking your advert.',
-    live: `${d === 1 ? '1 day' : d + ' days'} left, until ${date(ms(l.expiresAt))}.`,
-    rejected: l.rejectReason, expired: 'Paid time ended on ' + date(ms(l.expiresAt)) + '. Add weeks to show it again.', sold: 'Well done.',
+    live: `${daysText(d)} left, until ${date(ms(l.expiresAt))}.`,
+    rejected: l.rejectReason, expired: 'Paid time ended on ' + date(ms(l.expiresAt)) + '. Add time to show it again.', sold: 'Well done.',
   }[st];
-  const renew = (st === 'live' || st === 'expired') && (waiting ? html`<p class="meta">We are checking your payment for more weeks.</p>` : pay?.status === 'rejected' && html`<p class="meta bad">Your last payment was not accepted: ${pay.reason}</p>`);
+  const renew = (st === 'live' || st === 'expired') && (waiting ? html`<p class="meta">We are checking your payment for more time.</p>` : pay?.status === 'rejected' && html`<p class="meta bad">Your last payment was not accepted: ${pay.reason}</p>`);
   return html`<article data-id="${l.id}"><div class="pic">${photo(l, 0, 400, '')}</div><div>
     <h3>${st === 'live' ? html`<a href="#/car/${l.id}">${carTitle(l)}</a>` : carTitle(l)} ${chip(st)}</h3><p class="price">${money(l.price)}</p><p>${line}</p>${renew}
     <div class="acts">
-      ${!waiting && !paidUp(l) && ['draft', 'rejected', 'pending', 'expired'].includes(st) && l.photos.length > 0 && html`<a class="btn small" href="#/pay/${l.id}">${st === 'expired' ? 'Add weeks' : 'Pay'}</a>`}
-      ${!waiting && st === 'live' && html`<a class="btn small quiet" href="#/pay/${l.id}">Add weeks</a>`}
+      ${!waiting && !paidUp(l) && ['draft', 'rejected', 'pending', 'expired'].includes(st) && l.photos.length > 0 && html`<a class="btn small" href="#/pay/${l.id}">${st === 'expired' ? 'Add time' : 'Pay'}</a>`}
+      ${!waiting && st === 'live' && html`<a class="btn small quiet" href="#/pay/${l.id}">Add time</a>`}
       <a href="#/sell/${l.id}">Edit</a>
       ${st === 'live' && html`<button class="link" data-do="price">Change price</button><button class="link" data-do="sold">Mark as sold</button>`}
       <button class="link" data-do="remove">Delete</button></div><div class="ask"></div></div></article>`;
@@ -58,17 +58,14 @@ function row(l, pay) {
 export async function edit(el, [id]) {
   const isNew = !id || id === 'new', [l, pays] = isNew ? [null, []] : await Promise.all([D.getCar(id), D.myPayments()]);
   if (!isNew && l?.ownerUid !== S.user.uid) return missing(el);
-  const p = S.profile, v = l || { phone: p.phone, whatsapp: p.whatsapp, town: p.town, package: 'standard', photos: [] };
+  const p = S.profile, v = l || { phone: p.phone, whatsapp: p.whatsapp, town: p.town, photos: [] };
   const inQueue = !!l && (l.status === 'pending' || paymentFor(l, pays)?.status === 'submitted');
-  const locked = !!l && (l.creditWeeks > 0 || !!l.expiresAt), prices = S.settings.packages;
   // Each picture is either already in Drive ({ id }) or waiting to be sent ({ data }).
   let pics = v.photos.map(x => ({ id: x })), draftId = l?.id, thumb = null;
-  const pkg = (k, name, extra) => html`<label class="pick"><input type="radio" name="package" value="${k}" ${v.package === k && html`checked`} ${locked && html`disabled`}><span><b>${name}</b><br>${money(prices[k].price)} per week<br>Up to ${PHOTO_LIMIT[k]} photos${extra}</span></label>`;
   put(el, html`<div class="wrap form"><h1>${isNew ? 'Sell your car' : 'Edit ' + carTitle(l)}</h1>
     ${l && statusOf(l) === 'live' && html`<p class="note">Saving sends this advert back for checking, and it is hidden until approved. To change only the price, use “Change price” under <a href="#/my-cars">My cars</a>.</p>`}
     ${l?.status === 'rejected' && l.rejectReason && html`<p class="note">Please fix: ${l.rejectReason}</p>`}
     <form novalidate>
-      <fieldset><legend>Package</legend><div class="picks">${pkg('standard', 'Standard', '')}${pkg('premium', 'Premium', ', shown first')}</div>${locked && html`<small>You can change the package when you add more weeks.</small>`}</fieldset>
       <fieldset><legend>Photos</legend><p id="pcount"></p><div class="pics"></div><small class="err" id="e-photos"></small></fieldset>
       <fieldset class="cols"><legend>The car</legend>
         ${field('Make', 'make', select('make', Object.keys(MAKES), v.make, 'Choose the make'))}
@@ -87,20 +84,20 @@ export async function edit(el, [id]) {
         ${field('WhatsApp, if different', 'whatsapp', input('whatsapp', v.whatsapp, html`type="tel" maxlength="25"`))}
         ${field('Town where the car is', 'town', select('town', TOWNS, v.town, 'Choose a town'))}</fieldset>
       <button class="btn full">${l && paidUp(l) ? 'Save and send for checking' : inQueue ? 'Save' : 'Save and continue to payment'}</button></form></div>`);
-  const f = $('form', el), max = () => PHOTO_LIMIT[f.elements.package.value || v.package];
+  const f = $('form', el);
   const models = () => put($('#models', el), (MAKES[f.make.value] || []).map(m => html`<option value="${m}"></option>`));
   models(); f.make.onchange = models;
 
   const draw = () => {
-    $('#pcount', el).textContent = `${pics.length} of ${max()} photos. The first one is the cover. We add our logo to each photo.`;
+    $('#pcount', el).textContent = `${pics.length} of ${MAX_PHOTOS} photos. The first one is the cover. We add our logo to each photo.`;
     put($('.pics', el), html`${pics.map((x, i) => html`<div class="thumb" data-i="${i}">${x.data ? html`<img src="${x.data}" alt="Photo ${i + 1}">` : photo({ id: '', photos: [x.id] }, 0, 240, 'Photo ' + (i + 1))}
       ${i > 0 ? html`<button type="button" data-a="cover">Make cover</button>` : html`<span>Cover</span>`}<button type="button" data-a="off" aria-label="Remove photo ${i + 1}">Remove</button></div>`)}
-      ${pics.length < max() && html`<label class="add"><input type="file" accept="image/*" multiple><span>Add photos</span></label>`}`);
+      ${pics.length < MAX_PHOTOS && html`<label class="add"><input type="file" accept="image/*" multiple><span>Add photos</span></label>`}`);
     const file = $('.add input', el); if (file) file.onchange = () => add([...file.files]);
   };
   const add = async files => {
-    const room = max() - pics.length;
-    if (files.length > room) toast(`Only ${room} more ${room === 1 ? 'photo fits' : 'photos fit'} in this package. The rest were left out.`, true);
+    const room = Math.max(0, MAX_PHOTOS - pics.length);
+    if (files.length > room) toast(`An advert can have ${MAX_PHOTOS} photos. The rest were left out.`, true);
     for (const x of files.slice(0, room)) {
       try { pics.push({ data: await D.shrink(x, 1600, .82, true) }); $('#e-photos', el).textContent = ''; draw(); } catch (e) { toast(e.message, true); }
     }
@@ -112,7 +109,6 @@ export async function edit(el, [id]) {
     if (a === 'cover') pics.unshift(x);
     draw();
   };
-  $$('[name=package]', f).forEach(r => { r.onchange = draw; });
   draw();
 
   f.onsubmit = e => {
@@ -120,9 +116,9 @@ export async function edit(el, [id]) {
     const n = values(f), car = {
       make: n.make, model: n.model, year: parseAmount(n.year), price: parseAmount(n.price), mileage: parseAmount(n.mileage), negotiable: f.negotiable.checked,
       gearbox: n.gearbox, fuel: n.fuel, body: n.body, colour: n.colour, town: n.town, description: n.description, phone: n.phone, whatsapp: n.whatsapp,
-      sellerName: S.profile.name, sellerType: S.profile.sellerType, package: f.elements.package.value || v.package,
+      sellerName: S.profile.name, sellerType: S.profile.sellerType,
     };
-    const errs = checkCar(car), few = !pics.length ? 'Add at least one photo.' : pics.length > max() ? `Remove ${pics.length - max()} photo(s), or choose Premium.` : '';
+    const errs = checkCar(car), few = !pics.length ? 'Add at least one photo.' : pics.length > MAX_PHOTOS ? `Remove ${pics.length - MAX_PHOTOS} photo(s). An advert can have ${MAX_PHOTOS}.` : '';
     const ok = showErrors(f, errs); $('#e-photos', el).textContent = few;
     if (!ok || few) { if (few && ok) $('.pics', el).scrollIntoView({ block: 'center' }); toast('Please fix the marked fields.', true); return; }
     busy($('form > .btn', el), 'Saving…', async say => {
@@ -152,20 +148,17 @@ export async function pay(el, [id]) {
     put(el, html`<div class="wrap empty"><h1>We are checking your payment</h1><p>You have already sent proof for ${carTitle(l)}. You do not need to pay again.</p><a class="btn" href="#/my-cars">My cars</a></div>`); return 'Payment';
   }
   if (!l.photos.length) { location.replace('#/sell/' + id); return; }
-  const s = S.settings, methods = s.methods.filter(m => m.on), ref = payRef(id), renewing = l.status === 'live', big = l.photos.length > PHOTO_LIMIT.standard;
-  const start = big ? 'premium' : l.package;
-  put(el, html`<div class="wrap narrow"><h1>${renewing ? 'Add weeks for' : 'Pay to advertise'} ${carTitle(l)}</h1>
+  const s = S.settings, methods = s.methods.filter(m => m.on), ref = payRef(id), renewing = l.status === 'live';
+  put(el, html`<div class="wrap narrow"><h1>${renewing ? 'Add time for' : 'Pay to advertise'} ${carTitle(l)}</h1>
     <form novalidate>
-      <fieldset><legend>Package</legend><div class="picks">${['standard', 'premium'].map(k => html`<label class="pick"><input type="radio" name="package" value="${k}" ${k === start && html`checked`} ${k === 'standard' && big && html`disabled`}><span><b>${k === 'standard' ? 'Standard' : 'Premium'}</b><br>${money(s.packages[k].price)} per week</span></label>`)}</div>
-        ${big && html`<small>Your advert has ${l.photos.length} photos, so it needs Premium.</small>`}</fieldset>
-      ${field('How many weeks?', 'weeks', html`<select id="f-weeks" name="weeks">${Array.from({ length: MAX_WEEKS }, (_, i) => html`<option value="${i + 1}">${i + 1} ${i ? 'weeks' : 'week'}</option>`)}</select>`)}
+      <fieldset><legend>How long?</legend><div class="picks">${PLANS.map((x, i) => html`<label class="pick"><input type="radio" name="plan" value="${x.id}" ${i === 0 && html`checked`}><span><b>${x.name}</b><br>${money(s.plans[x.id].price)}</span></label>`)}</div><small>${renewing ? 'The new time is added to the time you have left.' : 'Your time starts when the advert goes live.'}</small></fieldset>
       <p class="total">To pay <b></b></p>
       ${field('How will you pay?', 'method', select('method', methods.map(m => m.name), '', 'Choose'))}
       <div class="how" hidden></div>
       ${field('Name or number you paid from', 'payerRef', input('payerRef', '', html`maxlength="120"`), { hint: 'This helps us match your payment.' })}
       <div class="field"><label for="f-proof">Proof of payment</label><input type="file" id="f-proof" accept="image/*,application/pdf" aria-describedby="e-proof"><small>A screenshot, photo or PDF. Only you and Ideal Prime Automotive can see it.</small><small class="err" id="e-proof"></small></div>
       <button class="btn full">Send for checking</button></form></div>`);
-  const f = $('form', el), total = () => amountDue(s, f.elements.package.value, +f.weeks.value);
+  const f = $('form', el), total = () => amountDue(s, f.elements.plan.value);
   const draw = () => {
     $('.total b', el).textContent = money(total());
     const m = methods.find(x => x.name === f.method.value), how = $('.how', el); how.hidden = !m;
@@ -177,7 +170,7 @@ export async function pay(el, [id]) {
     if (!showErrors(f, { ...(!v.method && { method: 'Choose how you paid.' }), ...(!v.payerRef && { payerRef: 'Enter the name or number you paid from.' }), ...(!file ? { proof: 'Add your proof of payment.' } : isPdf && file.size > 4e6 && { proof: 'This PDF is too large. Send a screenshot instead.' }) })) return;
     busy($('form > .btn', el), 'Sending proof…', async () => {
       const proofId = await D.uploadFile('proof', id, D.base64(isPdf ? await D.readFile(file) : await D.shrink(file, 1800, .85)));
-      await D.submitPayment(l, { pkg: f.elements.package.value, weeks: +v.weeks, method: v.method, payerRef: v.payerRef, proofId });
+      await D.submitPayment(l, { plan: f.elements.plan.value, method: v.method, payerRef: v.payerRef, proofId });
       toast('Thank you. We will check your payment and email you.'); location.hash = '#/my-cars';
     });
   };

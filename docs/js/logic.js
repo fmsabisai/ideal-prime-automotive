@@ -1,10 +1,11 @@
 // Pure rules shared by every page. No Firebase and no DOM here, so it can be tested in Node.
-export const WEEK_MS = 7 * 24 * 3600 * 1000;
-export const PHOTO_LIMIT = { standard: 6, premium: 12 };
-export const MAX_WEEKS = 12;
+export const DAY_MS = 24 * 3600 * 1000;
+export const MAX_PHOTOS = 5;
+/** What a seller can buy. The price of each is in the settings, so the admin can change it. firestore.rules has the same ids and days. */
+export const PLANS = [{ id: 'd7', days: 7, name: '1 week' }, { id: 'd14', days: 14, name: '2 weeks' }, { id: 'd30', days: 30, name: '30 days' }];
 
 export const DEFAULT_SETTINGS = {
-  packages: { standard: { price: 150 }, premium: { price: 250 } },
+  plans: { d7: { price: 100 }, d14: { price: 175 }, d30: { price: 300 } },
   walletNumber: '0810387732',
   walletName: 'Ideal Prime Automotive Cc',
   methods: [
@@ -71,14 +72,19 @@ export function statusOf(l, now = Date.now()) {
 export function daysLeft(l, now = Date.now()) {
   return Math.max(0, Math.ceil((ms(l.expiresAt) - now) / 86400000));
 }
-export function amountDue(settings, pkg, weeks) {
-  const p = settings.packages[pkg];
-  if (!p || !Number.isInteger(weeks) || weeks < 1 || weeks > MAX_WEEKS) throw new Error('Choose a package and 1 to ' + MAX_WEEKS + ' weeks.');
-  return p.price * weeks;
+export const daysText = n => (n === 1 ? '1 day' : n + ' days');
+export function amountDue(settings, planId) {
+  const p = PLANS.some(x => x.id === planId) && settings.plans[planId];
+  if (!p) throw new Error('Choose how long to advertise.');
+  return p.price;
 }
+/** Days a payment bought. The first adverts were sold by the week. */
+export const paidDays = p => p.days ?? (p.weeks || 0) * 7;
+/** Paid days waiting for the advert to be published. */
+export const creditOf = l => (l.creditDays || 0) + (l.creditWeeks || 0) * 7;
 /** Paid time starts at approval, or adds on to time still running. */
-export function newExpiry(currentExpiry, weeks, now = Date.now()) {
-  return Math.max(ms(currentExpiry), now) + weeks * WEEK_MS;
+export function newExpiry(currentExpiry, days, now = Date.now()) {
+  return Math.max(ms(currentExpiry), now) + days * DAY_MS;
 }
 
 /** Namibian numbers to international digits: 081 038 7732 -> 264810387732. Returns '' if it is not a phone number. */
@@ -116,9 +122,7 @@ export function applyFilters(list, f = {}, now = Date.now()) {
     priceLow: (a, b) => a.price - b.price, priceHigh: (a, b) => b.price - a.price,
     yearNew: (a, b) => b.year - a.year, kmLow: (a, b) => a.mileage - b.mileage,
   }[f.sort];
-  // Premium adverts lead the default order only; if a buyer asks for cheapest first, they get cheapest first.
-  return out.sort(by ? (a, b) => by(a, b) || newest(a, b)
-    : (a, b) => (b.package === 'premium') - (a.package === 'premium') || newest(a, b));
+  return out.sort(by ? (a, b) => by(a, b) || newest(a, b) : newest);
 }
 
 /** Returns { field: message } for anything that must be fixed before sending an advert for review. */

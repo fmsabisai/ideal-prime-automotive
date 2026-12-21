@@ -37,7 +37,8 @@ Google re-signs the app with its own key. In Play Console open the app signing p
 > • Free to browse, with no account needed
 >
 > SELLING
-> • Add your car with up to 6 photos, or up to 12 with Premium
+> • Add your car with up to 5 photos
+> • Advertise it for 1 week, 2 weeks or 30 days
 > • Every advert is checked before it goes live
 > • Change your price or mark your car as sold at any time
 > • Share your car as a picture, video or GIF

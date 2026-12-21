@@ -3,7 +3,7 @@ import { initializeApp } from 'firebase/app';
 import * as A from 'firebase/auth';
 import * as F from 'firebase/firestore';
 import { firebaseConfig, PHOTO_API, TEST } from './config.js';
-import { DEFAULT_SETTINGS, newExpiry, ms, carTitle, amountDue } from './logic.js';
+import { DEFAULT_SETTINGS, PLANS, newExpiry, ms, carTitle, amountDue, paidDays, creditOf } from './logic.js';
 
 const app = initializeApp(TEST ? { apiKey: 'test', projectId: 'demo-ideal-prime', authDomain: 'localhost' } : firebaseConfig);
 const auth = A.getAuth(app), db = F.getFirestore(app);
@@ -29,8 +29,9 @@ async function load(u) {
       S.profile = p.exists() ? p.data() : null; S.admin = !!a?.exists();
     }
     const s = await F.getDoc(at('settings', 'public'));
-    if (s.exists()) S.settings = { ...DEFAULT_SETTINGS, ...s.data() };
-    else if (S.admin) await F.setDoc(at('settings', 'public'), DEFAULT_SETTINGS);
+    const { packages, ...saved } = s.data() || {}; // 'packages' held the old weekly prices
+    S.settings = { ...DEFAULT_SETTINGS, ...saved };
+    if (S.admin && !saved.plans) await F.setDoc(at('settings', 'public'), S.settings);
   } catch (e) { console.error(e); }
 }
 /** Calls fn on first load and after every login or logout. */
@@ -86,7 +87,7 @@ export const myCars = async () => (await list('listings', where('ownerUid', '=='
 export const myPayments = async () => (await list('payments', where('uid', '==', S.user.uid))).sort(newest);
 export async function createDraft(car) {
   const r = doc(collection(db, 'listings')), t = Timestamp.now();
-  await F.setDoc(r, { ...car, photos: [], ownerUid: S.user.uid, status: 'draft', creditWeeks: 0, publishedAt: null, expiresAt: null, rejectReason: '', createdAt: t, updatedAt: t });
+  await F.setDoc(r, { ...car, photos: [], ownerUid: S.user.uid, status: 'draft', creditDays: 0, publishedAt: null, expiresAt: null, rejectReason: '', createdAt: t, updatedAt: t });
   return r.id;
 }
 export async function saveCar(id, car, thumb) {
@@ -99,11 +100,11 @@ export async function deleteCar(l) {
   await Promise.allSettled((l.photos || []).map(p => removePhoto(l.id, p)));
   await F.deleteDoc(at('thumbs', l.id)); await F.deleteDoc(at('listings', l.id)); forgetCars();
 }
-export async function submitPayment(l, { pkg, weeks, method, payerRef, proofId }) {
+export async function submitPayment(l, { plan, method, payerRef, proofId }) {
   const r = doc(collection(db, 'payments')), b = F.writeBatch(db);
-  b.set(r, { listingId: l.id, uid: S.user.uid, email: S.user.email, title: carTitle(l).slice(0, 120), package: pkg, weeks, amount: amountDue(S.settings, pkg, weeks), method, payerRef, proofId, status: 'submitted', reason: '', createdAt: serverTimestamp() });
+  b.set(r, { listingId: l.id, uid: S.user.uid, email: S.user.email, title: carTitle(l).slice(0, 120), plan, days: PLANS.find(x => x.id === plan).days, amount: amountDue(S.settings, plan), method, payerRef, proofId, status: 'submitted', reason: '', createdAt: serverTimestamp() });
   // A live or expired advert is already approved, so it keeps its status; paying only adds time.
-  if (l.status !== 'live') b.update(at('listings', l.id), { status: 'pending', updatedAt: serverTimestamp(), ...(l.expiresAt || l.creditWeeks ? {} : { package: pkg }) });
+  if (l.status !== 'live') b.update(at('listings', l.id), { status: 'pending', updatedAt: serverTimestamp() });
   await b.commit(); notify('payment', r.id);
 }
 
@@ -123,11 +124,11 @@ export async function decide(listingId, { paymentId, publish }) {
     const ls = await t.get(lr), ps = pr && await t.get(pr);
     if (!ls.exists()) throw new Error('The seller deleted this advert.');
     const l = ls.data(), u = { updatedAt: serverTimestamp() };
-    let credit = l.creditWeeks;
+    let credit = creditOf(l);
     if (pr) {
       const p = ps.data();
       if (p.status !== 'submitted') throw new Error('This payment was already handled. Refresh the page.');
-      credit += p.weeks; u.package = p.package;
+      credit += paidDays(p);
       t.update(pr, { status: 'confirmed', reviewedAt: serverTimestamp(), reviewedBy: S.user.email });
     }
     if (publish || l.status === 'live') {
@@ -137,7 +138,7 @@ export async function decide(listingId, { paymentId, publish }) {
       if (credit || !l.publishedAt) u.publishedAt = serverTimestamp();
       credit = 0;
     }
-    u.creditWeeks = credit;
+    u.creditDays = credit; if (l.creditWeeks) u.creditWeeks = 0;
     t.update(lr, u);
   });
   forgetCars();
@@ -150,12 +151,12 @@ export async function rejectCar(id, reason) {
 export async function rejectPayment(p, reason) {
   const l = await getCar(p.listingId), b = F.writeBatch(db);
   b.update(at('payments', p.id), { status: 'rejected', reason, reviewedAt: serverTimestamp(), reviewedBy: S.user.email });
-  const stop = l && l.status === 'pending' && !l.creditWeeks && ms(l.expiresAt) <= Date.now();
+  const stop = l && l.status === 'pending' && !creditOf(l) && ms(l.expiresAt) <= Date.now();
   if (stop) b.update(at('listings', l.id), { status: 'rejected', rejectReason: 'Payment: ' + reason, updatedAt: serverTimestamp() });
   await b.commit();
   if (stop) notify('decision', l.id);
 }
-export const giveWeek = id => F.updateDoc(at('listings', id), { creditWeeks: F.increment(1), updatedAt: serverTimestamp() });
+export const giveWeek = id => F.updateDoc(at('listings', id), { creditDays: F.increment(7), updatedAt: serverTimestamp() });
 export async function saveSettings(s) { await F.setDoc(at('settings', 'public'), s); S.settings = s; }
 
 /* ---------- Google Drive ---------- */

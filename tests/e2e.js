@@ -50,20 +50,20 @@ try {
   const save = () => s.locator('form > .btn').click();
   await save(); await s.getByText('Choose the make.').waitFor(); await s.getByText('Add at least one photo.').waitFor();
   await s.locator('.add input').setInputFiles(await Promise.all(Array.from({ length: 8 }, (_, i) => pic(0, 'Photo ' + (i + 1)))));
-  await s.getByText('6 of 6 photos').waitFor(); step('required fields and the 6 photo limit');
+  await s.getByText('5 of 5 photos').waitFor(); step('required fields and the 5 photo limit');
   await s.getByLabel('Make', { exact: true }).selectOption('Toyota'); await s.getByLabel('Model').fill('Hilux 2.8 GD-6'); await s.getByLabel('Year').fill('2019'); await s.getByLabel('Kilometres').fill('98 000 km');
   await s.getByLabel('Gearbox').selectOption('Manual'); await s.getByLabel('Fuel').selectOption('Diesel'); await s.getByLabel('Body type').selectOption('Bakkie (double cab)'); await s.getByLabel('Colour').fill('Red');
   await s.getByLabel('Description').fill('Full service history.\n<script>window.hacked=1</script>'); await s.getByLabel('Price in N$').fill('N$ 385,000');
   await s.locator('.thumb').nth(2).getByText('Make cover').click(); await s.shot('02-sell-form-phone'); await save();
-  await s.getByRole('heading', { name: /Pay to advertise/ }).waitFor(); assert.equal([...files.values()].filter(f => f.shared).length, 6); step('advert saved, 6 photos in Drive');
+  await s.getByRole('heading', { name: /Pay to advertise/ }).waitFor(); assert.equal([...files.values()].filter(f => f.shared).length, 5); step('advert saved, 5 photos in Drive');
 
   // Pay
-  await s.getByLabel('How many weeks?').selectOption('2'); assert.match(await s.locator('.total').innerText(), /N\$300/);
+  assert.match(await s.locator('.total').innerText(), /N\$100/); await s.getByText('30 days').click(); assert.match(await s.locator('.total').innerText(), /N\$300/); await s.getByText('2 weeks').click(); assert.match(await s.locator('.total').innerText(), /N\$175/);
   await s.getByLabel('How will you pay?').selectOption('FNB eWallet'); await s.locator('.how', { hasText: '0810387732' }).waitFor(); await s.getByLabel('Name or number you paid from').fill('0812345678');
   await s.locator('#f-proof').setInputFiles(await pic(200, 'proof')); await s.shot('03-pay-phone'); await save();
   await chip(s, 'Being checked'); await s.shot('04-my-cars-phone');
   const proof = [...files.entries()].find(([, f]) => f.name.startsWith('proof-')); assert.equal(proof[1].shared, false);
-  assert.equal((await fetch(URL_ + 'photo/' + proof[0])).status, 404); await b.go(''); await b.getByText('The first cars are on their way').waitFor(); step('N$300 for 2 weeks, proof is private, advert not public yet');
+  assert.equal((await fetch(URL_ + 'photo/' + proof[0])).status, 404); await b.go(''); await b.getByText('The first cars are on their way').waitFor(); step('N$175 for 2 weeks, proof is private, advert not public yet');
 
   // Another account cannot use the script on this advert or see the proof
   const id = (await s.locator('article').getAttribute('data-id')), c = await open('other');
@@ -78,7 +78,7 @@ try {
   await a.waitForFunction(() => document.querySelector('.check button[data-do=publish]')); await s.go('my-cars'); await s.getByText('spare key').waitFor();
   await s.getByRole('link', { name: 'Edit' }).click(); await s.getByLabel('Description').fill('Full service history. Two keys.\n<script>window.hacked=1</script>'); await save(); await chip(s, 'Being checked');
   await a.go('admin'); await a.getByText('Confirm payment and publish').click(); await a.getByText('Nothing to check').waitFor(); step('rejected with a reason, fixed, published in one click');
-  assert.ok(mails.some(m => m.to === 'anna@example.com' && /live/.test(m.subject)) && mails.some(m => m.to === 'boss@example.com' && /N\$300/.test(m.subject))); step('emails: ' + mails.map(m => m.subject).join(' | '));
+  assert.ok(mails.some(m => m.to === 'anna@example.com' && /live/.test(m.subject)) && mails.some(m => m.to === 'boss@example.com' && /N\$175/.test(m.subject) && /14 days/.test(m.body))); step('emails: ' + mails.map(m => m.subject).join(' | '));
 
   // Buyer
   await b.evaluate(() => sessionStorage.clear()); await b.go(''); await b.locator('.card').waitFor(); await b.shot('06-home');
@@ -108,13 +108,12 @@ try {
 
   // Live seller actions
   await s.go('my-cars'); await s.getByText('14 days left').waitFor(); await s.getByText('Change price').click(); await s.getByLabel('New price in N$').fill('370000'); await s.getByRole('button', { name: 'Save price' }).click(); await s.getByText('N$370 000').waitFor(); await chip(s, 'Live');
-  await s.getByRole('link', { name: 'Add weeks' }).click(); await s.getByText('Premium').click(); await s.getByLabel('How will you pay?').selectOption('PayToday'); await s.getByLabel('Name or number you paid from').fill('Anna'); await s.locator('#f-proof').setInputFiles(await pic(90, 'proof2')); assert.match(await s.locator('.total').innerText(), /N\$250/); await save(); await s.getByText('checking your payment for more weeks').waitFor();
-  await a.go('admin'); await a.getByText('Confirm payment and add weeks').click(); await a.getByText('Nothing to check').waitFor(); await s.go('my-cars'); await s.getByText('21 days left').waitFor(); step('price change stays live; renewal adds 7 days');
-  await b.evaluate(() => sessionStorage.clear()); await b.go('cars'); await b.getByText('Featured').waitFor(); step('upgraded to Premium: featured');
+  await s.getByRole('link', { name: 'Add time' }).click(); await s.getByText('30 days').click(); await s.getByLabel('How will you pay?').selectOption('PayToday'); await s.getByLabel('Name or number you paid from').fill('Anna'); await s.locator('#f-proof').setInputFiles(await pic(90, 'proof2')); assert.match(await s.locator('.total').innerText(), /N\$300/); await save(); await s.getByText('checking your payment for more time').waitFor();
+  await a.go('admin'); await a.getByText('Confirm payment and add time').click(); await a.getByText('Nothing to check').waitFor(); await s.go('my-cars'); await s.getByText('44 days left').waitFor(); step('price change stays live; renewal adds 30 days');
 
   // Admin pages
-  await a.go('admin/cars'); await a.locator('.mine article').waitFor(); await a.shot('12-admin-cars'); await a.go('admin/payments'); assert.match(await a.locator('.sums').innerText(), /N\$550/); await a.shot('13-admin-payments');
-  await a.go('admin/settings'); await a.getByLabel('Standard, N$').fill('160'); await a.locator('form > .btn').click(); await a.getByText('Saved. Sellers see this now.').waitFor(); await a.shot('14-admin-settings'); await b.go('help'); await b.getByText('N$160 per week').waitFor(); step('payments add up to N$550; price change shows on the site');
+  await a.go('admin/cars'); await a.locator('.mine article').waitFor(); await a.shot('12-admin-cars'); await a.go('admin/payments'); assert.match(await a.locator('.sums').innerText(), /N\$475/); await a.shot('13-admin-payments');
+  await a.go('admin/settings'); await a.getByLabel('1 week, N$').fill('110'); await a.locator('form > .btn').click(); await a.getByText('Saved. Sellers see this now.').waitFor(); await a.shot('14-admin-settings'); await b.go('help'); await b.getByText('1 week for N$110').waitFor(); step('payments add up to N$475; price change shows on the site');
 
   // Sold and deleted
   await s.getByText('Mark as sold').click(); await s.getByRole('button', { name: 'Mark as sold' }).last().click(); await chip(s, 'Sold'); await b.go('car/' + id); await b.getByText('This car is sold').waitFor();

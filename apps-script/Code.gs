@@ -10,7 +10,7 @@
  */
 const PROJECT = 'ideal-prime-automotive';
 const API_KEY = 'AIzaSyBhnClISNJk1F_h-EZaBe8iMQcDPlA4Prk';
-const APP_URL = 'https://fmsabisai.github.io/ideal-prime-automotive/';
+const APP_URL = 'https://ideal-prime-automotive.web.app/';
 const FS = 'https://firestore.googleapis.com/v1/projects/' + PROJECT + '/databases/(default)/documents/';
 const MAX_BYTES = 4 * 1024 * 1024;
 
@@ -125,7 +125,7 @@ function notify_(user, req) {
     const p = read_(user, 'payments/' + id_(req.id));
     if (!p || val_(p, 'uid') !== user.uid || val_(p, 'status') !== 'submitted') throw new Error('Not allowed.');
     return mail_(adminEmail_(), 'New payment to check: N$' + val_(p, 'amount'),
-      val_(p, 'title') + '\n' + val_(p, 'weeks') + ' week(s), ' + val_(p, 'package') + ', N$' + val_(p, 'amount') +
+      val_(p, 'title') + '\n' + val_(p, 'days') + ' days, N$' + val_(p, 'amount') +
       ' by ' + val_(p, 'method') + '\nFrom: ' + user.email + '\n\nReview it here: ' + APP_URL + '#/admin');
   }
   if (req.kind === 'review') {

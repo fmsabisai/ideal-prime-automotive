@@ -4,7 +4,7 @@
 
 <img src="docs/img/app-qr.svg" width="200" alt="QR code that downloads the Android app">
 
-A car advertising site for Namibia. Sellers pay per car, per week. The admin checks each payment and advert before it goes live.
+A car advertising site for Namibia. Sellers pay per car: N$100 for 1 week, N$175 for 2 weeks or N$300 for 30 days, with up to 5 photos. The admin checks each payment and advert before it goes live.
 
 - Site: `docs/`, no build step, published to both https://ideal-prime-automotive.web.app and https://fmsabisai.github.io/ideal-prime-automotive/
 - Accounts and adverts: Firebase Authentication and Firestore (`firestore.rules`)
