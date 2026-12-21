@@ -127,8 +127,12 @@ export async function edit(el, [id]) {
     if (!ok || few) { if (few && ok) $('.pics', el).scrollIntoView({ block: 'center' }); toast('Please fix the marked fields.', true); return; }
     busy($('form > .btn', el), 'Saving…', async say => {
       draftId ||= await D.createDraft(car); // kept, so trying again after a lost connection does not make a second advert
-      const todo = pics.filter(x => !x.id); let k = 0;
-      for (const x of todo) { say(`Uploading photo ${++k} of ${todo.length}…`); x.id = await D.uploadFile('car', draftId, D.base64(x.data)); }
+      // Three at a time: Drive takes several seconds per photo. Finished photos keep their id, so a retry sends only the rest.
+      const todo = pics.filter(x => !x.id), total = todo.length; let k = 0;
+      const tell = () => say(`Uploading photos: ${k} of ${total} done…`), send1 = async () => { for (let x; (x = todo.shift());) { x.id = await D.uploadFile('car', draftId, D.base64(x.data)); k++; tell(); } };
+      if (total) tell();
+      const failed = (await Promise.allSettled([send1(), send1(), send1()])).find(r => r.status === 'rejected');
+      if (failed) throw failed.reason;
       say('Saving…');
       if (pics[0].data) thumb = await D.shrink(await (await fetch(pics[0].data)).blob(), 480, .6);
       const ids = pics.map(x => x.id), paid = l && paidUp(l), send = paid || inQueue;
