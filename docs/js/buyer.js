@@ -1,6 +1,7 @@
 // Pages anyone can open without an account.
 import { html, $, $$, put, card, photo, field, input, select, options, date, values, busy } from './ui.js';
 import { S, liveCars, getCar } from './data.js';
+import { inApp } from './native.js';
 import { MAKES, TOWNS, BODIES, FUELS, GEARS, MAX_PHOTOS, PLANS, applyFilters, statusOf, carTitle, money, group, waLink, telLink, intlPhone, ms } from './logic.js';
 
 const PRICES = [50000, 75000, 100000, 150000, 200000, 300000, 400000, 500000, 750000, 1000000];
@@ -120,7 +121,7 @@ export function help(el) {
 // GitHub Pages holds the APK: free Firebase Hosting refuses app files.
 const APK = 'https://fmsabisai.github.io/ideal-prime-automotive/downloads/ideal-prime-automotive.apk';
 /** Nothing to offer to someone who is already inside the app. */
-const appBand = here => !matchMedia('(display-mode: standalone)').matches && html`<section class="${here ? '' : 'wrap'}"><div class="getapp">
+const appBand = here => !inApp() && html`<section class="${here ? '' : 'wrap'}"><div class="getapp">
   <img src="img/app-qr.svg" alt="QR code that downloads the Android app" width="180" height="180"><div><h2>Get the Android app</h2><p>Scan the code with your phone camera, or tap the button if you are on your phone. Free, about 1.5 MB.</p>
   <p class="row2"><a class="btn" href="${APK}">Download for Android</a>${!here && html`<a class="more" href="#/app">How to install it</a>`}</p></div></div></section>`;
 export function app(el) {

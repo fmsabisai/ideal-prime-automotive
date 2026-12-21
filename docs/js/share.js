@@ -1,6 +1,7 @@
 // "Share this car": makes a portrait picture, video or GIF of an advert on the person's own device.
 import { html, $, $$, put, busy, toast, say } from './ui.js';
 import { getThumb } from './data.js';
+import { hasApp, sendFile } from './native.js';
 import { TEST } from './config.js';
 import { carTitle, money, group } from './logic.js';
 
@@ -158,7 +159,7 @@ export function openShare(l, url) {
   const show = m => {
     put(stage, m.file.type.startsWith('video') ? html`<video src="${m.src}" autoplay loop muted playsinline controls></video>` : html`<img src="${m.src}" alt="${KINDS[m.kind].name} of ${title}">`);
     $('video', stage)?.play?.().catch(() => {});
-    save.disabled = false; send.hidden = !navigator.canShare?.({ files: [m.file] });
+    save.disabled = false; send.hidden = !hasApp && !navigator.canShare?.({ files: [m.file] });
     $('#share-h', box).textContent = KINDS[m.kind].hint + (m.file.type === 'video/webm' ? ' This browser made a WebM file, which WhatsApp may refuse. Use Chrome for an MP4.' : '') + ` ${(m.file.size / 1e6).toFixed(1)} MB.`;
   };
   const pick = async k => {
@@ -182,8 +183,8 @@ export function openShare(l, url) {
   };
   $$('[data-kind]', box).forEach(b => { b.onclick = () => pick(b.dataset.kind); });
   $('[data-x]', box).onclick = close;
-  send.onclick = async () => { try { await navigator.share({ files: [made[kind].file], title, text }); } catch (e) { if (e.name !== 'AbortError') toast('Your phone could not share it. Save it, then add it in the app.', true); } };
-  save.onclick = () => { const a = document.createElement('a'); a.href = made[kind].src; a.download = made[kind].file.name; a.click(); };
+  send.onclick = async () => { try { if (hasApp) await sendFile('share', made[kind].file, made[kind].file.name, text); else await navigator.share({ files: [made[kind].file], title, text }); } catch (e) { if (e.name !== 'AbortError') toast('Your phone could not share it. Save it, then add it in the app.', true); } };
+  save.onclick = () => { if (hasApp) { sendFile('save', made[kind].file, made[kind].file.name).catch(e => toast(e.message, true)); return; } const a = document.createElement('a'); a.href = made[kind].src; a.download = made[kind].file.name; a.click(); };
   $('[data-copy]', box).onclick = e => busy(e.currentTarget, 'Copying…', async () => {
     try { await navigator.clipboard.writeText(url); } catch { throw new Error('Copy the address from your browser instead.'); }
     $('[data-copy]', box).textContent = 'Link copied'; toast('Link copied.');

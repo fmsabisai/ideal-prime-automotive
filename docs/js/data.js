@@ -2,6 +2,7 @@
 import { initializeApp } from 'firebase/app';
 import * as A from 'firebase/auth';
 import * as F from 'firebase/firestore';
+import { hasApp, ask } from './native.js';
 import { firebaseConfig, PHOTO_API, TEST } from './config.js';
 import { DEFAULT_SETTINGS, PLANS, newExpiry, ms, carTitle, amountDue, paidDays, creditOf } from './logic.js';
 
@@ -37,7 +38,9 @@ async function load(u) {
 /** Calls fn on first load and after every login or logout. */
 export const onAccount = fn => A.onAuthStateChanged(auth, async u => { if (creating) return; await load(u); fn(); });
 export const login = (email, pw) => A.signInWithEmailAndPassword(auth, email, pw);
-export const loginGoogle = () => A.signInWithPopup(auth, new A.GoogleAuthProvider());
+// Google refuses its login page inside apps, so there the phone's own account picker is used.
+const fromPhone = async () => A.GoogleAuthProvider.credential(await ask('google'));
+export const loginGoogle = async () => (hasApp ? A.signInWithCredential(auth, await fromPhone()) : A.signInWithPopup(auth, new A.GoogleAuthProvider()));
 export const resetPassword = email => A.sendPasswordResetEmail(auth, email);
 export const logout = () => A.signOut(auth);
 export async function register(email, pw, profile) {
@@ -60,6 +63,7 @@ export async function deleteAccount(password) {
   const u = auth.currentUser;
   // Proving who they are comes first: Firebase would otherwise refuse the last step, after the adverts were gone.
   if (hasPassword()) await A.reauthenticateWithCredential(u, A.EmailAuthProvider.credential(u.email, password));
+  else if (hasApp) await A.reauthenticateWithCredential(u, await fromPhone());
   else await A.reauthenticateWithPopup(u, new A.GoogleAuthProvider());
   for (const l of await myCars()) await deleteCar(l);
   await F.deleteDoc(at('users', u.uid)); await A.deleteUser(u);

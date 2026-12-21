@@ -1,0 +1,11 @@
+<resources>
+    <color name="ink">#101012</color>
+    <string name="app_name">Ideal Prime Automotive</string>
+    <string name="short_name">Ideal Prime</string>
+    <!-- The "web" OAuth client of the Firebase project. Public, like the site's own config. -->
+    <string name="google_client_id" translatable="false">87918520309-e8korjbsgn1m64lt7kmlrj88d0ga44u0.apps.googleusercontent.com</string>
+    <style name="App" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/ink</item>
+        <item name="android:colorAccent">#B80A06</item>
+    </style>
+</resources>

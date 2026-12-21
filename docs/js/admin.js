@@ -2,6 +2,7 @@
 import { html, $, $$, put, photo, field, input, busy, values, showErrors, toast, date } from './ui.js';
 import * as D from './data.js';
 import { statusOf, carTitle, money, group, ms, payRef, waLink, intlPhone, daysLeft, PLANS, daysText, paidDays, creditOf } from './logic.js';
+import { hasApp, sendFile } from './native.js';
 import { render } from './app.js';
 import { chip, LABEL } from './seller.js';
 
@@ -57,7 +58,9 @@ async function queue(el) {
       proof: () => busy(b, 'Opening…', async () => {
         const r = await D.getProof(p.proofId), pdf = r.mime === 'application/pdf';
         if (!pdf && r.mime !== 'image/jpeg') throw new Error('This file cannot be shown.');
-        const url = URL.createObjectURL(await (await fetch(`data:${r.mime};base64,${r.data}`)).blob());
+        const blob = await (await fetch(`data:${r.mime};base64,${r.data}`)).blob();
+        if (hasApp && pdf) { await sendFile('open', blob, 'proof.pdf'); return; }
+        const url = URL.createObjectURL(blob);
         put($('.proof', art), pdf ? html`<a href="${url}" target="_blank" rel="noopener">Open the PDF</a>` : html`<a href="${url}" target="_blank" rel="noopener"><img src="${url}" alt="Proof of payment"></a>`);
       }),
     })[b.dataset.do]();

@@ -11,7 +11,7 @@ Upload `C:\Users\fmsab\android-build\ideal-prime-automotive.aab`. The pictures a
 
 ## Right after the first upload
 
-Google re-signs the app with its own key. In Play Console open the app signing page, copy the **app signing key** SHA-256 fingerprint, and add it to the list in `docs/.well-known/assetlinks.json` next to the one already there. Then run `firebase deploy --only hosting`. Without this, the Play version shows a browser address bar.
+Google re-signs the app with its own key. In Play Console open the app signing page, copy the **app signing key** SHA-256 fingerprint, and add it to the list in `docs/.well-known/assetlinks.json` next to the one already there. Then run `firebase deploy --only hosting`. Also add that key's SHA-1 and SHA-256 to the Android app in Firebase project settings. Without that, Google login fails in the Play version.
 
 ## Store listing
 

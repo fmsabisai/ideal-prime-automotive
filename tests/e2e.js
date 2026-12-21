@@ -65,6 +65,7 @@ try {
   const proof = [...files.entries()].find(([, f]) => f.name.startsWith('proof-')); assert.equal(proof[1].shared, false);
   assert.equal((await fetch(URL_ + 'photo/' + proof[0])).status, 404); await b.go(''); await b.getByText('The first cars are on their way').waitFor(); step('N$175 for 2 weeks, proof is private, advert not public yet');
 
+  assert.equal(await b.getByRole('link', { name: '@ideal_prime_automotive_cc' }).getAttribute('href'), 'https://www.instagram.com/ideal_prime_automotive_cc/');
   // Another account cannot use the script on this advert or see the proof
   const id = (await s.locator('article').getAttribute('data-id')), c = await open('other');
   await c.go('login?new=1'); await c.getByLabel('Email').fill('eve@example.com'); await c.getByLabel('Password').fill('secret123'); await c.getByLabel('Your name or dealership').fill('Eve'); await c.getByLabel('Phone number').fill('0850000000'); await c.getByLabel('Town').selectOption('Rundu'); await c.getByRole('button', { name: 'Create account' }).click(); await c.getByRole('heading', { name: 'My cars' }).waitFor();
@@ -105,6 +106,13 @@ try {
   }
   await b.screenshot({ path: `${OUT}/16-share.png` }); await b.getByRole('button', { name: 'Close' }).click(); await b.locator('dialog').waitFor({ state: 'detached' });
   const ph = await open('phone', true); await ph.go(''); await ph.shot('09-home-phone'); await ph.go('cars'); await ph.shot('10-browse-phone'); await ph.go('car/' + id); await ph.shot('11-car-phone'); await ph.getByRole('button', { name: 'Share this car' }).click(); await ph.locator('.stage img').waitFor(); await ph.waitForTimeout(400); await ph.screenshot({ path: `${OUT}/17-share-phone.png` });
+
+  // Inside the Android app: a stand-in for LauncherActivity.java answers the same messages
+  const m = await open('android app', true);
+  await m.addInitScript(() => { window.sent = []; window.IdealApp = { postMessage(t) { const q = JSON.parse(t); window.sent.push({ ...q, data: q.data?.length }); setTimeout(() => this.onmessage({ data: JSON.stringify({ id: q.id, ok: q.do === 'google' ? JSON.stringify({ sub: 'g1', email: 'gina@gmail.com', email_verified: true }) : '' }) }), 50); } }; });
+  await m.go('login'); await m.getByRole('button', { name: 'Continue with Google' }).click(); await m.getByRole('heading', { name: 'Finish your account' }).waitFor(); assert.equal(await m.getByText('Get the Android app').count(), 0); await m.go('admin'); await m.getByText('Admin only').waitFor();
+  await m.go('car/' + id); await m.getByRole('button', { name: 'Share this car' }).click(); await m.locator('[data-send]:not([hidden])').waitFor(); await m.locator('[data-send]').click(); await m.locator('[data-save]').click(); await m.waitForFunction(() => window.sent.length === 2);
+  const sent = await m.evaluate(() => window.sent); assert.deepEqual(sent.map(x => [x.do, x.type]), [['share', 'image/png'], ['save', 'image/png']]); assert.ok(sent.every(x => x.data > 50000)); await m.context().close(); step('in the app: phone Google login, seller only, share and save');
 
   // Live seller actions
   await s.go('my-cars'); await s.getByText('14 days left').waitFor(); await s.getByText('Change price').click(); await s.getByLabel('New price in N$').fill('370000'); await s.getByRole('button', { name: 'Save price' }).click(); await s.getByText('N$370 000').waitFor(); await chip(s, 'Live');

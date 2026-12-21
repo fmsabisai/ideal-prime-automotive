@@ -44,7 +44,8 @@ After changing `Code.gs`, use Manage deployments > Edit > New version so the add
 The app opens the Firebase site full screen, so website changes reach it without a new version. Rebuild only to change its name, icon or settings.
 
 - Download: `docs/downloads/ideal-prime-automotive.apk`, served by GitHub Pages. The QR code points straight at it, so keep that name and place. `node store/make-qr.mjs` remakes the code and the card.
-- Rebuild: `bash android/build.sh`
+- Rebuild: `bash android/build.sh` makes a test APK; `bash android/build.sh release` makes the public one and the Play Store bundle
+- Version 2 shows the site in its own window, so Android blocks screenshots there. A website cannot block them in a browser. `docs/js/native.js` and `LauncherActivity.java` talk to each other for Google login, sharing and saving.
 - Play Store: `store/PLAY-STORE.md`
 - The signing key is in `~/android-build` and never in this repo. Back it up: without it, installed copies cannot be updated.
 - Free Firebase Hosting refuses APK files, so `firebase.json` skips `docs/downloads/`.
