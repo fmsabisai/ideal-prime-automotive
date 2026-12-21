@@ -14,15 +14,22 @@ const routes = {
 };
 const PRIVATE = ['account', 'sell', 'pay', 'my-cars', 'admin'];
 
+const ICONS = {
+  chat: html`<path d="M4 20l1.3-4A8 8 0 1 1 8.2 18.8z"/>`,
+  phone: html`<path d="M5 4h4l1.5 5-2.2 1.4a12 12 0 0 0 5.3 5.3L15 13.5l5 1.5v4a1 1 0 0 1-1 1A15 15 0 0 1 4 5a1 1 0 0 1 1-1z"/>`,
+  mail: html`<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M4 7.5l8 6 8-6"/>`,
+  camera: html`<rect x="4" y="4" width="16" height="16" rx="5"/><circle cx="12" cy="12" r="3.6"/><path d="M16.5 7.5h.01"/>`,
+};
+
 function shell(page) {
   const link = (to, label, cls = '') => html`<a href="#/${to}" class="${cls}" ${page === to.split('/')[0] && html`aria-current="page"`}>${label}</a>`;
   put($('#top'), html`<div class="wrap bar"><a class="brand" href="#/" aria-label="Ideal Prime Automotive, home"><img src="icons/mark-white.png" alt="" width="545" height="273"><span><b>Ideal Prime</b> Automotive</span></a>
     <nav aria-label="Main">${link('cars', 'Browse cars')}${S.admin && link('admin', 'Admin')}${S.user ? [link('my-cars', 'My cars'), link('account', 'Account')] : link('login', 'Log in')}${link('sell/new', html`Sell<span>&nbsp;your car</span>`, 'btn')}</nav></div>`);
   const c = S.settings, msg = 'Hello Ideal Prime Automotive, ';
-  put($('#foot'), html`<div class="wrap foot"><div><img src="icons/mark-white.png" alt="" width="545" height="273"><p><b>Ideal Prime Automotive Cc</b><br>Quality assured</p></div>
-    <ul><li><a href="${telLink(c.contactPhone)}">${c.contactPhone}</a></li><li><a href="${waLink(c.contactPhone, msg)}" target="_blank" rel="noopener">WhatsApp us</a></li>
-    <li><a href="mailto:${c.contactEmail}">${c.contactEmail}</a></li><li><a href="https://instagram.com/${c.instagram}" target="_blank" rel="noopener">Instagram</a></li></ul>
-    <ul><li><a href="#/cars">Browse cars</a></li><li><a href="#/sell/new">Sell your car</a></li><li><a href="#/help">How it works</a></li><li><a href="#/terms">Terms and privacy</a></li>${!matchMedia('(display-mode: standalone)').matches && html`<li><a href="#/app">Get the Android app</a></li>`}</ul></div>`);
+  const out = html`target="_blank" rel="noopener"`, pill = (href, icon, label, cls = '', more = '') => html`<li><a class="pill ${cls}" href="${href}" ${more}>${icon && html`<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[icon]}</svg>`}${label}</a></li>`;
+  put($('#foot'), html`<div class="foot"><div class="foot-top"><div class="foot-brand"><img src="icons/mark-white.png" alt="" width="545" height="273"><p><b>Ideal Prime Automotive Cc</b><span>Quality assured</span></p></div>
+    <ul aria-label="Contact us">${pill(waLink(c.contactPhone, msg), 'chat', 'WhatsApp us', 'wa', out)}${pill(telLink(c.contactPhone), 'phone', c.contactPhone)}${pill('mailto:' + c.contactEmail, 'mail', c.contactEmail)}${pill('https://instagram.com/' + c.instagram, 'camera', 'Instagram', '', out)}</ul></div>
+    <ul class="foot-nav" aria-label="Pages">${pill('#/cars', '', 'Browse cars')}${pill('#/sell/new', '', 'Sell your car')}${pill('#/help', '', 'How it works')}${pill('#/terms', '', 'Terms and privacy')}${!matchMedia('(display-mode: standalone)').matches && pill('#/app', '', 'Get the Android app')}</ul></div>`);
 }
 
 let turn = 0, booted = false;
