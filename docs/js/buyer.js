@@ -28,7 +28,7 @@ export async function home(el) {
       : html`<div class="empty"><h3>The first cars are on their way</h3><p>Selling a car? Yours could be the first one buyers see.</p><a class="btn" href="#/sell/new">Sell your car</a></div>`}</section>
   <section class="wrap sellband"><div><h2>Sell your car here</h2><p>Post it, pay for the weeks you want, and buyers contact you on WhatsApp or by phone.</p><a class="btn" href="#/sell/new">Sell your car</a></div>
     <dl><div><dt>Standard</dt><dd><b>${money(p.standard.price)}</b> per week</dd><dd>Up to ${PHOTO_LIMIT.standard} photos</dd></div>
-    <div><dt>Premium</dt><dd><b>${money(p.premium.price)}</b> per week</dd><dd>Up to ${PHOTO_LIMIT.premium} photos, shown first</dd></div></dl></section>`);
+    <div><dt>Premium</dt><dd><b>${money(p.premium.price)}</b> per week</dd><dd>Up to ${PHOTO_LIMIT.premium} photos, shown first</dd></div></dl></section>${appBand()}`);
   const f = $('form', el);
   f.make.onchange = () => put($('#ml', el), modelList(f.make.value));
   f.onsubmit = e => { e.preventDefault(); go(values(f)); };
@@ -117,11 +117,18 @@ export function help(el) {
     <p><a class="btn" href="#/sell/new">Sell your car</a></p></div>`);
   return 'How it works';
 }
+// GitHub Pages holds the APK: free Firebase Hosting refuses app files.
+const APK = 'https://fmsabisai.github.io/ideal-prime-automotive/downloads/ideal-prime-automotive.apk';
+/** Nothing to offer to someone who is already inside the app. */
+const appBand = here => !matchMedia('(display-mode: standalone)').matches && html`<section class="${here ? '' : 'wrap'}"><div class="getapp">
+  <img src="img/app-qr.svg" alt="QR code that downloads the Android app" width="180" height="180"><div><h2>Get the Android app</h2><p>Scan the code with your phone camera, or tap the button if you are on your phone. Free, about 1.5 MB.</p>
+  <p class="row2"><a class="btn" href="${APK}">Download for Android</a>${!here && html`<a class="more" href="#/app">How to install it</a>`}</p></div></div></section>`;
 export function app(el) {
-  put(el, html`<div class="wrap text"><h1>Android app</h1><p>Everything on this site, opened from its own icon on your phone. It is free and about 1.5 MB.</p>
-    <p><a class="btn" href="https://github.com/fmsabisai/ideal-prime-automotive/raw/main/android/ideal-prime-automotive.apk">Download for Android</a></p>
-    <h2>How to install it</h2><ol><li>Tap the button above on your Android phone.</li><li>Open the downloaded file.</li><li>If your phone asks, allow your browser to install apps, then go back and tap Install.</li></ol>
-    <p>Your phone may warn you because the app did not come from the Play Store. Only install it from this page.</p><p>On an iPhone, open this site in Safari, tap Share, then Add to Home Screen.</p></div>`);
+  put(el, html`<div class="wrap text"><h1>Android app</h1><p>Everything on this site, opened from its own icon on your phone.</p>${appBand(true)}
+    <h2>How to install it</h2><ol><li>Scan the code, or tap Download for Android. The download starts straight away.</li><li>Open the downloaded file.</li><li>If your phone asks, allow your browser to install apps, then go back and tap Install.</li></ol>
+    <p>Your phone may warn you because the app did not come from the Play Store. Only install it from this site.</p>
+    <h2>Share it</h2><p>Print this card or send it on WhatsApp. Anyone who scans it gets the app.</p><p><a class="btn quiet" href="img/app-qr-card.png" download="ideal-prime-app-qr.png">Save the QR card</a></p>
+    <h2>On an iPhone</h2><p>The Android app does not work on iPhones. Open this site in Safari, tap Share, then Add to Home Screen.</p></div>`);
   return 'Android app';
 }
 export function terms(el) {

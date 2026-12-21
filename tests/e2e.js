@@ -114,7 +114,7 @@ try {
   await s.go('account'); await s.getByText('Delete my account', { exact: true }).click(); await s.getByLabel('Your password').fill('wrong-one'); await s.getByRole('button', { name: 'for good' }).click(); await s.locator('#toast', { hasText: /\S/ }).waitFor(); assert.ok(await s.locator('#del').count(), 'a wrong password deletes nothing');
   assert.ok(problems.length && problems.every(x => /400|wrong-password/.test(x)), 'only the refused password is logged'); problems.length = 0;
   await s.shot('18-delete'); await s.getByLabel('Your password').fill('secret123'); await s.getByRole('button', { name: 'for good' }).click(); await s.getByRole('link', { name: 'Log in' }).first().waitFor(); step('account deleted');
-  await b.go('app'); await b.getByText('Download for Android').waitFor(); await b.shot('19-app'); await b.go('terms'); await b.shot('15-terms'); await b.go('nonsense'); await b.getByText('We could not find that').waitFor();
+  await b.go('app'); assert.match(await b.getByRole('link', { name: 'Download for Android' }).getAttribute('href'), /\/downloads\/ideal-prime-automotive\.apk$/); await b.waitForFunction(() => document.querySelector('.getapp img').naturalWidth > 0); await b.shot('19-app'); await b.go('terms'); await b.shot('15-terms'); await b.go('nonsense'); await b.getByText('We could not find that').waitFor();
   assert.deepEqual(problems, []); console.log('ALL PASSED');
 } catch (e) {
   console.error('FAILED:', e.message.slice(0, 900)); console.error('Problems:', problems.slice(0, 12)); process.exitCode = 1;

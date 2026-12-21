@@ -13,6 +13,7 @@
     "firebase": "^13.5.1",
     "gifenc": "^1.0.3",
     "mp4-muxer": "^5.2.2",
-    "playwright-core": "^1.66.1"
+    "playwright-core": "^1.66.1",
+    "qrcode-generator": "^2.0.4"
   }
 }

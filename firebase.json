@@ -3,7 +3,8 @@
     "public": "docs",
     "ignore": [
       "**/.nojekyll",
-      "**/.DS_Store"
+      "**/.DS_Store",
+      "downloads/**"
     ],
     "headers": [
       {

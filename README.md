@@ -1,5 +1,9 @@
 # Ideal Prime Automotive
 
+**[Download the Android app](https://fmsabisai.github.io/ideal-prime-automotive/downloads/ideal-prime-automotive.apk)**, or scan:
+
+<img src="docs/img/app-qr.svg" width="200" alt="QR code that downloads the Android app">
+
 A car advertising site for Namibia. Sellers pay per car, per week. The admin checks each payment and advert before it goes live.
 
 - Site: `docs/`, no build step, published to both https://ideal-prime-automotive.web.app and https://fmsabisai.github.io/ideal-prime-automotive/
@@ -39,11 +43,11 @@ After changing `Code.gs`, use Manage deployments > Edit > New version so the add
 
 The app opens the Firebase site full screen, so website changes reach it without a new version. Rebuild only to change its name, icon or settings.
 
-- Download: `android/ideal-prime-automotive.apk`, linked from the site at `#/app`
+- Download: `docs/downloads/ideal-prime-automotive.apk`, served by GitHub Pages. The QR code points straight at it, so keep that name and place. `node store/make-qr.mjs` remakes the code and the card.
 - Rebuild: `bash android/build.sh`
 - Play Store: `store/PLAY-STORE.md`
 - The signing key is in `~/android-build` and never in this repo. Back it up: without it, installed copies cannot be updated.
-- Do not put the APK under `docs/`: free Firebase Hosting refuses APK files.
+- Free Firebase Hosting refuses APK files, so `firebase.json` skips `docs/downloads/`.
 
 ## Limits to know
 
