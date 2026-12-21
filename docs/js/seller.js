@@ -54,7 +54,7 @@ function row(l, pay) {
   }[st];
   const renew = (st === 'live' || st === 'expired') && (waiting ? html`<p class="meta">We are checking your payment for more time.</p>` : pay?.status === 'rejected' && html`<p class="meta bad">Your last payment was not accepted: ${pay.reason}</p>`);
   return html`<article data-id="${l.id}"><div class="pic">${photo(l, 0, 400, '')}</div><div>
-    <h3>${st === 'live' ? html`<a href="#/car/${l.id}">${carTitle(l)}</a>` : carTitle(l)} ${chip(st)}</h3><p class="price">${money(l.price)}</p><p>${line}</p>${renew}
+    <h3>${st === 'live' ? html`<a href="#/car/${l.id}">${carTitle(l)}</a>` : carTitle(l)} ${chip(st)}</h3><p class="price">${money(l.price)}</p><p>${line}</p>${st === 'live' && l.rejectReason && html`<p class="note">Please change: ${l.rejectReason}</p>`}${renew}
     <div class="acts">
       ${!waiting && !paidUp(l) && ['draft', 'rejected', 'pending', 'expired'].includes(st) && l.photos.length > 0 && html`<a class="btn small" href="#/pay/${l.id}">${st === 'expired' ? 'Add time' : 'Pay'}</a>`}
       ${!waiting && st === 'live' && html`<a class="btn small quiet" href="#/pay/${l.id}">Add time</a>`}
@@ -75,7 +75,7 @@ export async function edit(el, [id, only]) {
     ${part && html`<p>${carTitle(l)}. Everything else on the advert stays as it is.</p>`}
     ${isNew && chosen() && html`<p class="note">You chose ${chosen().name} for ${money(S.settings.plans[chosen().id].price)}. You can still change this when you pay.</p>`}
     ${l && statusOf(l) === 'live' && html`<p class="note">Saving sends this advert back for checking, and it is hidden until approved. To change only the price, use “Change price” under <a href="#/my-cars">My cars</a>.</p>`}
-    ${l?.status === 'rejected' && l.rejectReason && html`<p class="note">Please fix: ${l.rejectReason}</p>`}
+    ${['rejected', 'live'].includes(l?.status) && l.rejectReason && html`<p class="note">Please fix: ${l.rejectReason}</p>`}
     <form novalidate>
       <fieldset ${!shows('photos') && html`hidden`}><legend>Photos</legend><p id="pcount"></p><div class="pics"></div><small class="err" id="e-photos"></small></fieldset>
       <fieldset class="cols" ${!shows('car') && html`hidden`}><legend>The car</legend>

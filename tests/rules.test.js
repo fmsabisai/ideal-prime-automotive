@@ -76,6 +76,7 @@ test('admin approves only with paid time; unverified email is not admin', async 
   await no(updateDoc(L(fake, 'pending'), { status: 'live', expiresAt: at(DAY) }));
   await no(updateDoc(L(admin, 'pending'), { price: 1 }));
   await yes(updateDoc(L(admin, 'pending'), { status: 'live', expiresAt: at(7 * DAY), publishedAt: serverTimestamp() }));
+  await yes(updateDoc(L(admin, 'live'), { rejectReason: 'Please add a photo', updatedAt: serverTimestamp() })); await no(updateDoc(L(A, 'live'), { rejectReason: '' }));
   await yes(updateDoc(L(admin, 'live'), { status: 'rejected', rejectReason: 'Fake photos' }));
 });
 test('cover picture cannot change while live', async () => {

@@ -82,13 +82,19 @@ try {
   await a.go('admin'); await a.getByText('Confirm payment and publish').click(); await a.getByText('Nothing to check').waitFor(); step('rejected with a reason, fixed, published in one click');
   assert.ok(mails.some(m => m.to === 'anna@example.com' && /live/.test(m.subject)) && mails.some(m => m.to === 'boss@example.com' && /N\$175/.test(m.subject) && /14 days/.test(m.body))); step('emails: ' + mails.map(m => m.subject).join(' | '));
 
+  // The admin asks for changes on a live advert: it stays live, and the seller sees what to change
+  await a.go('admin/cars'); await a.getByRole('button', { name: 'Ask for changes' }).click(); await a.getByLabel('What must the seller change?').fill('Please replace photo 5.'); await a.getByRole('button', { name: 'Send' }).click(); await a.getByText('You asked for changes: Please replace photo 5.').waitFor(); await chip(a, 'Live'); await a.shot('22-admin-asked');
+  assert.match(await a.getByRole('link', { name: 'WhatsApp seller' }).getAttribute('href'), /replace%20photo%205/); await s.go('my-cars'); await s.getByText('Please change: Please replace photo 5.').waitFor(); await chip(s, 'Live'); await s.shot('23-seller-asked');
+  for (let i = 0; i < 50 && !mails.some(m => /^Please change your advert/.test(m.subject)); i++) await s.waitForTimeout(100);
+  assert.ok(mails.some(m => m.to === 'anna@example.com' && /^Please change your advert/.test(m.subject) && /photo 5/.test(m.body))); step('admin asks for changes; the advert stays live and the seller is told');
+
   // Photos alone: swap the last one for a new one; nothing else on the advert changes
   const read = () => s.evaluate(async id => (await import('/js/data.js')).getCar(id), id), rest = ({ photos, status, updatedAt, description, rejectReason, ...x }) => JSON.stringify(x, Object.keys(x).sort()), was = await read();
   assert.equal(was.sellerName, before.sellerName); assert.deepEqual(was.photos, before.photos);
   await s.go('my-cars'); await chip(s, 'Live'); await s.getByRole('link', { name: 'Edit photos' }).click(); await s.getByText('Everything else on the advert stays as it is.').waitFor(); assert.ok(await s.getByLabel('Model').isHidden() && await s.getByLabel('Phone').isHidden());
   await s.shot('20-edit-photos'); await s.locator('.thumb').nth(4).getByText('Remove').click(); await s.locator('.add input').setInputFiles([await pic(0, 'Photo 9')]); await s.getByText('5 of 5 photos').waitFor(); await save(); await chip(s, 'Being checked');
   const now = await read(); assert.deepEqual(now.photos.slice(0, 4), was.photos.slice(0, 4)); assert.notEqual(now.photos[4], was.photos[4]); assert.equal(rest(now), rest(was)); assert.equal(now.description, was.description);
-  await a.go('admin'); await a.locator('.check button[data-do=publish]').click(); await a.getByText('Nothing to check').waitFor(); await s.go('my-cars'); await chip(s, 'Live'); await s.shot('21-my-cars-live');
+  await a.go('admin'); await a.locator('.check button[data-do=publish]').click(); await a.getByText('Nothing to check').waitFor(); await s.go('my-cars'); await chip(s, 'Live'); assert.equal(await s.getByText('Please change:').count(), 0); await s.shot('21-my-cars-live');
   // Price and contact alone
   await s.getByRole('link', { name: 'Edit price and contact' }).click(); assert.ok(await s.locator('.pics').isHidden() && await s.getByLabel('Model').isHidden()); await s.getByLabel('Price in N$').fill('abc'); await save(); await s.getByText('Enter the price in N$').waitFor(); await s.getByRole('link', { name: 'Cancel' }).click(); await chip(s, 'Live');
   step('a posted advert: edit photos, details or price alone, the rest untouched');

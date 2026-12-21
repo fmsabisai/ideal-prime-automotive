@@ -138,7 +138,8 @@ export async function decide(listingId, { paymentId, publish }) {
     if (publish || l.status === 'live') {
       const end = newExpiry(l.expiresAt, credit);
       if (end <= Date.now() + 5000) throw new Error('This advert has no paid time. Confirm a payment first.');
-      Object.assign(u, { status: 'live', expiresAt: Timestamp.fromMillis(end), rejectReason: '' });
+      Object.assign(u, { status: 'live', expiresAt: Timestamp.fromMillis(end) });
+      if (publish) u.rejectReason = ''; // extra time alone does not settle changes the admin asked for
       if (credit || !l.publishedAt) u.publishedAt = serverTimestamp();
       credit = 0;
     }
@@ -151,6 +152,11 @@ export async function decide(listingId, { paymentId, publish }) {
 export async function rejectCar(id, reason) {
   await F.updateDoc(at('listings', id), { status: 'rejected', rejectReason: reason, updatedAt: serverTimestamp() });
   forgetCars(); notify('decision', id);
+}
+/** Asks the seller to fix something while the advert stays live. */
+export async function askChanges(id, reason) {
+  await F.updateDoc(at('listings', id), { rejectReason: reason, updatedAt: serverTimestamp() });
+  forgetCars(); notify('changes', id);
 }
 export async function rejectPayment(p, reason) {
   const l = await getCar(p.listingId), b = F.writeBatch(db);

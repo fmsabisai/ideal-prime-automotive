@@ -134,10 +134,16 @@ function notify_(user, req) {
     return mail_(adminEmail_(), 'Advert to review: ' + title_(l),
       title_(l) + ' was changed or resubmitted.\n\nReview it here: ' + APP_URL + '#/admin');
   }
-  if (req.kind === 'decision') {
+  if (req.kind === 'decision' || req.kind === 'changes') {
     if (!isAdmin_(user)) throw new Error('Not allowed.');
     const l = read_(user, 'listings/' + id_(req.id)), s = l && read_(user, 'users/' + val_(l, 'ownerUid'));
     if (!s) return { ok: true, sent: false };
+    if (req.kind === 'changes') {
+      if (!val_(l, 'rejectReason')) throw new Error('Not allowed.');
+      return mail_(val_(s, 'email'), 'Please change your advert: ' + title_(l),
+        'Hello ' + val_(s, 'name') + ',\n\nYour ' + title_(l) + ' is still on the site, but please change this:\n' + val_(l, 'rejectReason') +
+        '\n\nEdit it here: ' + APP_URL + '#/my-cars\n\nIdeal Prime Automotive');
+    }
     const live = val_(l, 'status') === 'live';
     return mail_(val_(s, 'email'), (live ? 'Your car is live: ' : 'Your advert needs attention: ') + title_(l),
       'Hello ' + val_(s, 'name') + ',\n\n' + (live

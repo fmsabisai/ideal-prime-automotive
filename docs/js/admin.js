@@ -71,10 +71,14 @@ async function cars(el) {
   const list = await D.allCars(), n = {}; list.forEach(l => { const s = statusOf(l); n[s] = (n[s] || 0) + 1; });
   put(el, html`<div class="row"><p>${Object.entries(n).map(([k, c]) => `${LABEL[k]}: ${c}`).join(' · ') || 'No cars yet.'}</p><label class="sort">Show <select><option value="">All</option>${Object.keys(LABEL).map(k => html`<option value="${k}">${LABEL[k]}</option>`)}</select></label></div><div class="mine"></div>`);
   const draw = () => { const want = $('select', el).value; put($('.mine', el), list.filter(l => !want || statusOf(l) === want).map(l => { const st = statusOf(l); return html`<article data-id="${l.id}"><div class="pic">${photo(l, 0, 400, '')}</div><div><h3><a href="#/car/${l.id}">${carTitle(l)}</a> ${chip(st)}</h3>
-    <p>${money(l.price)} · ${l.sellerName}, ${l.phone}</p>${st === 'live' && html`<p class="meta">${daysText(daysLeft(l))} left, until ${date(ms(l.expiresAt))}</p>`}${l.rejectReason && html`<p class="meta">${l.rejectReason}</p>`}
-    ${st === 'live' && html`<div class="acts"><button class="link" data-off>Take off the site</button></div>`}<div class="ask"></div></div></article>`; })); };
+    <p>${money(l.price)} · ${l.sellerName}, ${l.phone}</p>${st === 'live' && html`<p class="meta">${daysText(daysLeft(l))} left, until ${date(ms(l.expiresAt))}</p>`}${l.rejectReason && html`<p class="meta">${st === 'live' && 'You asked for changes: '}${l.rejectReason}</p>`}
+    ${st === 'live' && html`<div class="acts"><button class="btn small quiet" data-ask>Ask for changes</button>${l.rejectReason && intlPhone(l.whatsapp || l.phone) && html`<a href="${waLink(l.whatsapp || l.phone, `Hello, this is Ideal Prime Automotive. Please change this on your ${carTitle(l)} advert: ${l.rejectReason}`)}" target="_blank" rel="noopener">WhatsApp seller</a>`}<button class="link" data-off>Take off the site</button></div>`}<div class="ask"></div></div></article>`; })); };
   $('select', el).onchange = draw; draw();
-  $('.mine', el).onclick = e => { if (!('off' in e.target.dataset)) return; const a = e.target.closest('article'); askReason($('.ask', a), 'Why is it coming off the site?', r => D.rejectCar(a.dataset.id, r)); };
+  $('.mine', el).onclick = e => {
+    const a = e.target.closest('article');
+    if ('ask' in e.target.dataset) askReason($('.ask', a), 'What must the seller change? The advert stays on the site.', r => D.askChanges(a.dataset.id, r));
+    if ('off' in e.target.dataset) askReason($('.ask', a), 'Why is it coming off the site?', r => D.rejectCar(a.dataset.id, r));
+  };
 }
 
 async function payments(el) {
