@@ -5,16 +5,17 @@ import { statusOf, carTitle, money, group, ms, payRef, waLink, intlPhone, daysLe
 import { hasApp, sendFile } from './native.js';
 import { render } from './app.js';
 import { chip, LABEL } from './seller.js';
+import { manage } from './board-admin.js';
 
 const { S } = D;
-const TABS = [['', 'To check'], ['cars', 'All cars'], ['payments', 'Payments'], ['settings', 'Prices and payment details']];
+const TABS = [['', 'To check'], ['cars', 'All cars'], ['payments', 'Payments'], ['ads', 'AD Management'], ['settings', 'Prices and payment details']];
 export async function desk(el, [tab = '']) {
   if (!S.admin) {
     put(el, html`<div class="wrap empty"><h1>Admin only</h1><p>You are logged in as ${S.user.email}, which is not an admin account.${!S.user.emailVerified && ' If it should be, open the verification email we sent you, then log in again.'}</p><a class="btn" href="#/my-cars">My cars</a></div>`);
     return 'Admin';
   }
   put(el, html`<div class="wrap"><h1>Admin</h1><nav class="tabs" aria-label="Admin">${TABS.map(([k, t]) => html`<a href="#/admin${k && '/' + k}" ${k === tab && html`aria-current="page"`}>${t}</a>`)}</nav><div id="desk"><p class="loading">Loading…</p></div></div>`);
-  await ({ '': queue, cars, payments, settings }[tab] || queue)($('#desk', el));
+  await ({ '': queue, cars, payments, ads: manage, settings }[tab] || queue)($('#desk', el));
   return 'Admin';
 }
 
@@ -92,7 +93,7 @@ async function payments(el) {
 async function settings(el) {
   const s = S.settings;
   put(el, html`<form class="form" novalidate><fieldset class="cols"><legend>Prices</legend>
-      ${PLANS.map(x => field(x.name + ', N$', x.id, input(x.id, s.plans[x.id].price, html`inputmode="numeric"`)))}</fieldset>
+      ${PLANS.map(x => field(x.name + ', N$', x.id, input(x.id, s.plans[x.id].price, html`inputmode="numeric"`)))}${field('Billboard, 1 week, N$', 'boardPrice', input('boardPrice', s.boardPrice, html`inputmode="numeric"`))}</fieldset>
     <fieldset class="cols"><legend>Where sellers send money</legend>${field('Wallet number', 'walletNumber', input('walletNumber', s.walletNumber, html`type="tel"`))}${field('Name on the wallet', 'walletName', input('walletName', s.walletName))}</fieldset>
     <fieldset><legend>Ways to pay</legend><p>Tick the ones you accept. Leave the box empty to show the wallet number above, or type your own instructions, such as bank account details.</p>
       ${s.methods.map((m, i) => html`<div class="method"><label class="tick"><input type="checkbox" name="on${i}" ${m.on && html`checked`}> ${m.name}</label><textarea name="d${i}" rows="2" maxlength="600" aria-label="Instructions for ${m.name}">${m.details}</textarea></div>`)}<small class="err" id="e-methods"></small></fieldset>
@@ -101,12 +102,12 @@ async function settings(el) {
   const f = $('form', el);
   f.onsubmit = e => {
     e.preventDefault(); const v = values(f), price = x => /^\d{1,6}$/.test(x) && +x > 0 ? +x : 0, methods = s.methods.map((m, i) => ({ name: m.name, on: f['on' + i].checked, details: v['d' + i] }));
-    const errs = { ...Object.fromEntries(PLANS.filter(x => !price(v[x.id])).map(x => [x.id, 'Enter a whole number, for example 100.'])), ...(!intlPhone(v.walletNumber) && { walletNumber: 'This number does not look right.' }), ...(!intlPhone(v.contactPhone) && { contactPhone: 'This number does not look right.' }) };
+    const errs = { ...Object.fromEntries(PLANS.filter(x => !price(v[x.id])).map(x => [x.id, 'Enter a whole number, for example 100.'])), ...(!price(v.boardPrice) && { boardPrice: 'Enter a whole number, for example 50.' }), ...(!intlPhone(v.walletNumber) && { walletNumber: 'This number does not look right.' }), ...(!intlPhone(v.contactPhone) && { contactPhone: 'This number does not look right.' }) };
     if (!methods.some(m => m.on)) errs.methods = 'Tick at least one way to pay.';
     if (methods.some(m => m.on && !m.details && /EFT/.test(m.name))) errs.methods = 'Type your bank account details for bank transfer, or untick it.';
     if (!showErrors(f, errs)) { toast('Please fix the marked fields.', true); return; }
     busy($('form > .btn', el), 'Saving…', async () => {
-      await D.saveSettings({ ...s, plans: Object.fromEntries(PLANS.map(x => [x.id, { price: price(v[x.id]) }])), methods, walletNumber: v.walletNumber, walletName: v.walletName, contactPhone: v.contactPhone, contactEmail: v.contactEmail, instagram: v.instagram.replace(/^@/, '') });
+      await D.saveSettings({ ...s, plans: Object.fromEntries(PLANS.map(x => [x.id, { price: price(v[x.id]) }])), boardPrice: price(v.boardPrice), methods, walletNumber: v.walletNumber, walletName: v.walletName, contactPhone: v.contactPhone, contactEmail: v.contactEmail, instagram: v.instagram.replace(/^@/, '') });
       toast('Saved. Sellers see this now.');
     });
   };

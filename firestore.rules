@@ -76,6 +76,18 @@ service cloud.firestore {
       allow delete: if (signedIn() && resource.data.ownerUid == request.auth.uid) || isAdmin();
     }
 
+    // Adverts from other businesses on the main page. Everything in them is meant for the public.
+    match /billboard/{id} {
+      allow read: if true;
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['business','headline','about','whatsapp','phone','sms','email','instagram','image','on','expiresAt','createdAt','updatedAt'])
+        && str(request.resource.data.business, 60) && request.resource.data.business.size() > 0 && str(request.resource.data.headline, 100)
+        && str(request.resource.data.about, 1000) && str(request.resource.data.whatsapp, 25) && str(request.resource.data.phone, 25)
+        && str(request.resource.data.sms, 25) && str(request.resource.data.email, 100) && str(request.resource.data.instagram, 30)
+        && str(request.resource.data.image, 100) && request.resource.data.on is bool && request.resource.data.expiresAt is timestamp;
+      allow delete: if isAdmin();
+    }
+
     // Small cover pictures. They cannot be swapped while the advert is live.
     match /thumbs/{id} {
       allow get: if true;

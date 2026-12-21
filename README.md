@@ -50,6 +50,10 @@ The app opens the Firebase site full screen, so website changes reach it without
 - The signing key is in `~/android-build` and never in this repo. Back it up: without it, installed copies cannot be updated.
 - Free Firebase Hosting refuses APK files, so `firebase.json` skips `docs/downloads/`.
 
+## Billboard
+
+Other businesses can pay (N$50 a week, set under Admin > Prices) to be on the billboard at the top of the main page. They send the picture (1600 x 800) and pay outside the site; the admin publishes it under Admin > AD Management. Each advert shows for 1 minute, in turn. Stored in `billboard/{id}`; pictures go to the car photo folder in Drive.
+
 ## Limits to know
 
 - Browse loads the newest 400 live cars.

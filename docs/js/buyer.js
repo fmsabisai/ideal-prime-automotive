@@ -1,6 +1,7 @@
 // Pages anyone can open without an account.
 import { html, $, $$, put, card, photo, field, input, select, options, date, values, busy } from './ui.js';
-import { S, liveCars, getCar } from './data.js';
+import { S, liveCars, getCar, liveAds } from './data.js';
+import { billboard, runBoard, guidelines } from './board.js';
 import { inApp, oldApp } from './native.js';
 import { MAKES, TOWNS, BODIES, FUELS, GEARS, MAX_PHOTOS, PLANS, applyFilters, statusOf, carTitle, money, group, waLink, telLink, intlPhone, ms } from './logic.js';
 
@@ -33,12 +34,15 @@ function roll(el) {
   b.onclick = () => { b.textContent = m.classList.toggle('still') ? 'Play' : 'Pause'; m.scrollLeft = 0; };
 }
 export async function prices(el) { await home(el); $('#packages', el).scrollIntoView(); return 'Prices'; }
+export async function advertise(el) { await home(el); $('#advertise', el).scrollIntoView(); return 'Advertise your business'; }
 
 export async function home(el) {
-  const cars = applyFilters(await liveCars());
+  // The billboard must never stop the cars from showing
+  const [all, ads] = await Promise.all([liveCars(), liveAds().catch(e => { console.warn('No billboard:', e.message); return []; })]), cars = applyFilters(all);
   const counts = {}; cars.forEach(c => { counts[c.make] = (counts[c.make] || 0) + 1; });
   const makes = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 12);
   put(el, html`
+  ${billboard(ads)}
   <section class="hero"><div class="wrap">
     <h1>Find your next car in Namibia</h1>
     <p>Every advert is checked before it goes live. Contact the seller directly.</p>
@@ -51,11 +55,12 @@ export async function home(el) {
   ${oldApp() && appBand()}
   ${recent(cars)}
   ${packages()}
+  ${guidelines()}
   ${makes.length > 0 && html`<section class="wrap"><h2>Browse by make</h2><div class="makes">${makes.map(([m, n]) => html`<a href="#/cars?make=${encodeURIComponent(m)}">${m} <span>${n}</span></a>`)}</div></section>`}
   ${!oldApp() && appBand()}`);
   $$('[data-plan]', el).forEach(b => { b.onclick = () => sessionStorage.setItem('plan', b.dataset.plan); }); // the payment page starts with this one
-  roll(el);
-  const f = $('form', el);
+  roll(el); runBoard(el, ads);
+  const f = $('.search', el);
   f.make.onchange = () => put($('#ml', el), modelList(f.make.value));
   f.onsubmit = e => { e.preventDefault(); go(values(f)); };
 }
@@ -163,6 +168,7 @@ export function terms(el) {
   put(el, html`<div class="wrap text"><h1>Terms and privacy</h1>
     <h2>Adverts</h2><p>Ideal Prime Automotive Cc advertises cars for their sellers. The sale is between the buyer and the seller. We check adverts before publishing them, but we do not inspect the cars and cannot guarantee their condition or ownership.</p>
     <p>Sellers must own the car or have permission to sell it, and must describe it honestly with their own photos. We add our logo to every photo. We may refuse or remove an advert and will give the reason.</p>
+    <h2>Billboard</h2><p>The billboard on the main page shows paid adverts from other businesses. You deal directly with them, and we do not guarantee what they offer. We may refuse or remove an advert and will give the reason.</p>
     <h2>Payment</h2><p>Advertising is paid per car, in advance, for the time you choose. Paid time starts when the advert goes live. If we refuse an advert after confirming payment, you can fix it and use the time you paid for. For refunds, contact us.</p>
     <h2>Your information</h2><p>Your name, phone numbers, town and car details appear on your public adverts. Your email address and proof of payment are seen only by you and Ideal Prime Automotive. Accounts and adverts are stored with Google Firebase, and photos with Google Drive.</p>
     <p>You can delete your adverts under My cars, and your whole account under Account. We keep payment records for our accounts. <a href="privacy.html">Read the full privacy policy</a>.</p></div>`);

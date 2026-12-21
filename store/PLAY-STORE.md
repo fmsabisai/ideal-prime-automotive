@@ -47,7 +47,7 @@ Google re-signs the app with its own key. In Play Console open the app signing p
 
 ## Forms in Play Console
 
-- **Ads:** the app shows no outside advertising. Sellers' car adverts are its content.
+- **Ads:** answer **Yes, the app contains ads**. The billboard on the main page shows paid adverts from other businesses. We publish them ourselves; there is no ad network and no tracking.
 - **App access:** some parts need a login. Create a test seller account and give Google its email and password there. Never use an admin account.
 - **Target audience:** 18 and over.
 - **Content rating:** answer that users can post content, and that adverts are checked before they appear.

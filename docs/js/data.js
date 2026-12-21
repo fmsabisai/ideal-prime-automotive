@@ -4,7 +4,7 @@ import * as A from 'firebase/auth';
 import * as F from 'firebase/firestore';
 import { hasApp, ask } from './native.js';
 import { firebaseConfig, PHOTO_API, TEST } from './config.js';
-import { DEFAULT_SETTINGS, PLANS, newExpiry, ms, carTitle, amountDue, paidDays, creditOf } from './logic.js';
+import { BOARD_W, BOARD_H, boardStatus, DEFAULT_SETTINGS, PLANS, newExpiry, ms, carTitle, amountDue, paidDays, creditOf } from './logic.js';
 
 const app = initializeApp(TEST ? { apiKey: 'test', projectId: 'demo-ideal-prime', authDomain: 'localhost' } : firebaseConfig);
 const auth = A.getAuth(app), db = F.getFirestore(app);
@@ -168,6 +168,38 @@ export async function rejectPayment(p, reason) {
 }
 export const giveWeek = id => F.updateDoc(at('listings', id), { creditDays: F.increment(7), updatedAt: serverTimestamp() });
 export async function saveSettings(s) { await F.setDoc(at('settings', 'public'), s); S.settings = s; }
+
+/* ---------- billboard: adverts from other businesses ---------- */
+const byAge = (a, b) => ms(a.createdAt) - ms(b.createdAt), WEEK = 7 * 24 * 3600 * 1000;
+export const liveAds = async () => (await list('billboard', where('expiresAt', '>', Timestamp.now()))).filter(a => boardStatus(a) === 'live').sort(byAge);
+export const allAds = async () => (await list('billboard')).sort(newest);
+export async function getAd(id) { const s = await F.getDoc(at('billboard', id)); return s.exists() ? { id, ...s.data() } : null; }
+/** Saves a new advert (old is null) or changes one. The picture goes to the same Drive folder as car photos. */
+export async function saveAd(old, ad, picture, weeks) {
+  const r = old ? at('billboard', old.id) : doc(collection(db, 'billboard')), image = picture ? await uploadFile('car', r.id, base64(picture)) : old.image;
+  try {
+    if (old) await F.updateDoc(r, { ...ad, image, updatedAt: serverTimestamp() });
+    else await F.setDoc(r, { ...ad, image, on: true, expiresAt: Timestamp.fromMillis(Date.now() + weeks * WEEK), createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+  } catch (e) { if (picture) removePhoto(r.id, image).catch(console.warn); throw e; }
+  if (old && picture) removePhoto(r.id, old.image).catch(console.warn);
+}
+export const changeAd = (id, v) => F.updateDoc(at('billboard', id), { ...v, updatedAt: serverTimestamp() });
+export const addAdTime = (a, weeks) => changeAd(a.id, { expiresAt: Timestamp.fromMillis(newExpiry(a.expiresAt, weeks * 7)) });
+export async function deleteAd(a) { await F.deleteDoc(at('billboard', a.id)); await removePhoto(a.id, a.image).catch(console.warn); }
+export async function adPicture(a) {
+  const r = await fetch(TEST ? `/photo/${a.image}` : `https://lh3.googleusercontent.com/d/${encodeURIComponent(a.image)}=w1600`);
+  if (!r.ok) throw new Error('The picture did not load.');
+  return r.blob();
+}
+/** Every advert gets the same shape. A picture of another shape is shown whole, never cut or stretched. */
+export async function fitBoard(file) {
+  let bmp; try { bmp = await createImageBitmap(file); } catch { throw new Error('This is not a picture this browser can open. Please use a JPG or PNG.'); }
+  const { width: w, height: h } = bmp, k = Math.min(BOARD_W / w, BOARD_H / h), c = document.createElement('canvas'); c.width = BOARD_W; c.height = BOARD_H;
+  const x = c.getContext('2d'), right = Math.abs(w / h - BOARD_W / BOARD_H) < .06; x.fillStyle = '#101012'; x.fillRect(0, 0, BOARD_W, BOARD_H); x.imageSmoothingQuality = 'high';
+  if (right) x.drawImage(bmp, 0, 0, BOARD_W, BOARD_H); else x.drawImage(bmp, (BOARD_W - w * k) / 2, (BOARD_H - h * k) / 2, w * k, h * k);
+  bmp.close();
+  return { data: c.toDataURL('image/jpeg', .86), note: !right ? `This picture is ${w} × ${h}, so it has bars beside it. Ask for ${BOARD_W} × ${BOARD_H} to fill the billboard.` : w < BOARD_W / 2 ? `This picture is only ${w} × ${h}, so it may look blurred.` : 'The picture fits the billboard.' };
+}
 
 /* ---------- Google Drive ---------- */
 async function drive(body) {

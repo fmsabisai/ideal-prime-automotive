@@ -46,3 +46,11 @@ test('car check', () => {
   assert.deepEqual(Object.keys(L.checkCar({})).sort(), ['body', 'fuel', 'gearbox', 'make', 'mileage', 'model', 'phone', 'price', 'town', 'year']);
   assert.ok(L.checkCar(car({ phone: '0810387732', year: 3018 })).year);
 });
+test('billboard: turns, status and checks', () => {
+  assert.equal(L.TURN_MS, 60000); assert.equal(L.DEFAULT_SETTINGS.boardPrice, 50);
+  assert.deepEqual([0, 59999, 60000, 120000, 180000].map(t => L.turnAt(3, t)), [0, 0, 1, 2, 0]); assert.equal(L.turnAt(0, now), 0);
+  assert.deepEqual([{ on: true, expiresAt: now + 1 }, { on: false, expiresAt: now + 1 }, { on: true, expiresAt: now }].map(a => L.boardStatus(a, now)), ['live', 'paused', 'ended']);
+  const ad = { business: 'Kapana', headline: 'Fresh', whatsapp: '081 234 5678', phone: '', sms: '', email: '', instagram: '' };
+  assert.deepEqual(L.checkAd(ad), {}); assert.ok(L.checkAd({ ...ad, whatsapp: '' }).contact); assert.ok(L.checkAd({ ...ad, email: 'a b' }).email); assert.ok(L.checkAd({ ...ad, instagram: 'a/b' }).instagram); assert.ok(L.checkAd({ ...ad, sms: '12' }).sms);
+  assert.deepEqual(Object.keys(L.checkAd({})).sort(), ['business', 'contact', 'headline']);
+});

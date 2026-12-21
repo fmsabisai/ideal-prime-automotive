@@ -92,3 +92,10 @@ test('settings, admins and profiles', async () => {
   await yes(setDoc(doc(A, 'users/a'), u)); await no(setDoc(doc(B, 'users/a'), u)); await no(getDoc(doc(B, 'users/a'))); await yes(getDoc(doc(admin, 'users/a')));
   await no(deleteDoc(doc(B, 'users/a'))); await yes(deleteDoc(doc(A, 'users/a')));
 });
+test('billboard: everyone reads, only the admin publishes', async () => {
+  const G = (d, id = 'g1') => doc(d, 'billboard', id), ad = o => ({ business: 'Kapana', headline: 'Fresh', about: '', whatsapp: '081', phone: '', sms: '', email: '', instagram: '', image: 'f1', on: true, expiresAt: at(7 * DAY), createdAt: t0, updatedAt: t0, ...o });
+  for (const d of [anon, A, B, fake]) await no(setDoc(G(d), ad())); await yes(setDoc(G(admin), ad())); await yes(getDoc(G(anon))); await yes(getDocs(query(collection(anon, 'billboard'), where('expiresAt', '>', at(0)))));
+  for (const o of [{ hacked: 1 }, { business: '' }, { expiresAt: null }, { on: 'yes' }, { headline: 'x'.repeat(101) }]) await no(setDoc(G(admin, 'g2'), ad(o)));
+  for (const d of [anon, A, B, fake]) { await no(updateDoc(G(d), { on: false })); await no(deleteDoc(G(d))); }
+  await yes(updateDoc(G(admin), { on: false })); await yes(deleteDoc(G(admin)));
+});

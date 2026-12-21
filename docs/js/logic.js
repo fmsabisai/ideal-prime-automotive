@@ -17,6 +17,7 @@ export const DEFAULT_SETTINGS = {
     { name: 'Other wallet', on: true, details: '' },
     { name: 'Bank transfer (EFT)', on: false, details: '' },
   ],
+  boardPrice: 50, // N$ for one week on the billboard
   contactPhone: '0810387732',
   contactEmail: 'wshaumbwa@gmail.com',
   instagram: 'ideal_prime_automotive_cc',
@@ -100,6 +101,22 @@ export function intlPhone(raw) {
 }
 export const waLink = (phone, text) => `https://wa.me/${intlPhone(phone)}?text=${encodeURIComponent(text)}`;
 export const telLink = phone => 'tel:+' + intlPhone(phone);
+
+/* ---------- the billboard for businesses ---------- */
+export const TURN_MS = 60000, BOARD_W = 1600, BOARD_H = 800;
+/** Which of n adverts starts. It follows the clock, so visitors who stay for less than a minute do not all see the same one. */
+export const turnAt = (n, now = Date.now()) => (n ? Math.floor(now / TURN_MS) % n : 0);
+export const boardStatus = (a, now = Date.now()) => (ms(a.expiresAt) <= now ? 'ended' : a.on ? 'live' : 'paused');
+export function checkAd(a) {
+  const e = {};
+  if (!a.business) e.business = 'Enter the business name.';
+  if (!a.headline) e.headline = 'Say in one line what they offer.';
+  for (const k of ['whatsapp', 'phone', 'sms']) if (a[k] && !intlPhone(a[k])) e[k] = 'This number does not look right.';
+  if (a.email && !/^[^\s@?&]+@[^\s@?&]+\.[^\s@?&]+$/.test(a.email)) e.email = 'This email address does not look right.';
+  if (a.instagram && !/^[A-Za-z0-9._]{1,30}$/.test(a.instagram)) e.instagram = 'Enter the name only, for example ideal_prime.';
+  if (!['whatsapp', 'phone', 'sms', 'email', 'instagram'].some(k => a[k])) e.contact = 'Fill in at least one way to reach them.';
+  return e;
+}
 
 const norm = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 export function applyFilters(list, f = {}, now = Date.now()) {

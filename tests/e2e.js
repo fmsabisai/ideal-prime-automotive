@@ -149,7 +149,34 @@ try {
 
   // Admin pages
   await a.go('admin/cars'); await a.locator('.mine article').waitFor(); await a.shot('12-admin-cars'); await a.go('admin/payments'); assert.match(await a.locator('.sums').innerText(), /N\$475/); await a.shot('13-admin-payments');
-  await a.go('admin/settings'); await a.getByLabel('1 week, N$').fill('110'); await a.locator('form > .btn').click(); await a.getByText('Saved. Sellers see this now.').waitFor(); await a.shot('14-admin-settings'); await b.go('help'); await b.getByText('1 week for N$110').waitFor(); step('payments add up to N$475; price change shows on the site');
+  await a.go('admin/settings'); await a.getByLabel('1 week, N$', { exact: true }).fill('110'); await a.locator('form > .btn').click(); await a.getByText('Saved. Sellers see this now.').waitFor(); await a.shot('14-admin-settings'); await b.go('help'); await b.getByText('1 week for N$110').waitFor(); step('payments add up to N$475; price change shows on the site');
+
+  // Billboard: the admin publishes two adverts; they take turns, can be opened, contacted and shared
+  await b.go(''); await b.locator('.house', { hasText: 'N$50 a week' }).waitFor(); await b.getByText('1600 × 800 pixels').waitFor(); await b.shot('24-billboard-empty');
+  const art = async (t, c, w = 1600, h = 800) => ({ name: t + '.png', mimeType: 'image/png', buffer: Buffer.from(await b.evaluate(([t, col, w, h]) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.fillStyle = col; x.fillRect(0, 0, w, h); x.fillStyle = '#fff'; x.font = `700 ${h / 5}px sans-serif`; x.textAlign = 'center'; x.fillText(t, w / 2, h * .57); return c.toDataURL('image/png').split(',')[1]; }, [t, c, w, h]), 'base64') });
+  await a.go('admin/ads'); await a.getByRole('button', { name: 'New advert' }).click(); await a.getByRole('button', { name: 'Publish advert' }).click(); await a.getByText('Fill in at least one way').waitFor(); await a.getByText('Tick this once the payment').waitFor();
+  const post = async (file, name, line, more) => {
+    await a.locator('#f-image').setInputFiles(file); await a.locator('.preview img').waitFor(); await a.getByLabel('Business name').fill(name); await a.getByLabel('One line about it').fill(line);
+    for (const [k, v] of Object.entries(more)) await a.locator('.promo-form #f-' + k).fill(v);
+    await a.getByLabel('How long?').selectOption('2'); await a.getByText('payment of N$100').waitFor(); await a.locator('#f-paid').check(); await a.getByRole('button', { name: 'Publish advert' }).click(); await a.locator('.promos h3', { hasText: name }).waitFor();
+  };
+  await post(await art('KAPANA KING', '#7a3b12'), 'Kapana King', 'Fresh kapana every day', { whatsapp: '081 111 1111', phone: '081 111 1112', sms: '081 111 1113', email: 'king@example.com', instagram: '@kapana.king', about: 'Open from 10:00.\n<b>Oshakati</b> market' });
+  await a.getByRole('button', { name: 'New advert' }).click(); await a.locator('#f-image').setInputFiles(await art('SQUARE', '#12507a', 900, 900)); await a.getByText('so it has bars beside it').waitFor(); await a.shot('25-ad-form');
+  await post(await art('SALON', '#12507a'), 'Salon Meme', 'Braids and nails', { instagram: 'https://www.instagram.com/salon_meme/?hl=en' }); await a.getByText('2 on the billboard now').waitFor(); await a.getByText('14 days left').first().waitFor(); await a.shot('26-ad-management');
+  await b.addInitScript(() => { window.TURN_MS = 2500; }); await b.go(''); const title = () => b.locator('.board-info h2').innerText(), first = await title(), second = first === 'Kapana King' ? 'Salon Meme' : 'Kapana King';
+  await b.locator('.slats').waitFor(); await b.waitForTimeout(500); await b.screenshot({ path: `${OUT}/27-billboard-turning.png` }); await b.locator('.board-info h2', { hasText: second }).waitFor(); await b.locator('.board-info h2', { hasText: first }).waitFor();
+  const adId = await a.locator('.promos article', { hasText: 'Kapana King' }).getAttribute('data-id');
+  await b.locator('.board-info h2', { hasText: 'Kapana King' }).waitFor(); await b.waitForTimeout(100); await b.screenshot({ path: `${OUT}/28-billboard.png` }); await b.locator('.panel .face').first().click(); await b.waitForURL(/#\/business\//);
+  await b.go('business/' + adId); await b.getByRole('heading', { name: 'Kapana King' }).waitFor(); await b.getByText('<b>Oshakati</b> market').waitFor(); await b.shot('29-business');
+  const ways = await b.locator('.big-ways a').evaluateAll(l => l.map(x => x.getAttribute('href').slice(0, 45))); assert.deepEqual(ways.map(x => x.split(/[?]/)[0]), ['https://wa.me/264811111111', 'tel:+264811111112', 'sms:+264811111113', 'mailto:king@example.com', 'https://www.instagram.com/kapana.king/']);
+  await b.getByRole('button', { name: 'Share this advert' }).click(); await b.locator('[data-save]:not([disabled])').waitFor(); await b.screenshot({ path: `${OUT}/30-share-ad.png` });
+  for (const [n, host] of [['WhatsApp', 'https://wa.me/?text='], ['Facebook', 'https://www.facebook.com/sharer'], ['X', 'https://twitter.com/intent']]) assert.ok((await b.locator('dialog').getByRole('link', { name: n, exact: true }).getAttribute('href')).startsWith(host) && (await b.locator('dialog').getByRole('link', { name: n, exact: true }).getAttribute('href')).includes(encodeURIComponent('#/business/' + adId)));
+  const [adFile] = await Promise.all([b.waitForEvent('download'), b.locator('dialog [data-save]').click()]); assert.equal(adFile.suggestedFilename(), 'kapana-king.jpg'); await b.getByRole('button', { name: 'Close' }).click();
+  await ph.go(''); await ph.waitForTimeout(400); await ph.screenshot({ path: `${OUT}/31-billboard-phone.png` }); await ph.shot('32-home-phone');
+  const king = a.locator('.promos article', { hasText: 'Kapana King' }), salon = a.locator('.promos article', { hasText: 'Salon Meme' });
+  await king.getByRole('button', { name: 'Stop showing' }).click(); await king.getByText('Stopped', { exact: true }).waitFor(); await b.go(''); assert.equal(await title(), 'Salon Meme'); await b.go('business/' + adId); await b.getByText('This advert has ended').waitFor();
+  await salon.getByRole('button', { name: 'Edit' }).click(); await a.getByLabel('One line about it').fill('Braids, nails and make-up'); await a.getByRole('button', { name: 'Save changes' }).click(); await salon.getByText('make-up').waitFor(); await salon.getByRole('button', { name: 'Add time' }).click(); await salon.locator('#f-paid').check(); await salon.locator('.ask .btn').click(); await salon.getByText('21 days left').waitFor();
+  for (const x of [king, salon]) { await x.getByRole('button', { name: 'Delete' }).click(); await x.getByRole('button', { name: 'Delete advert' }).click(); await x.waitFor({ state: 'detached' }); } await b.go(''); await b.locator('.house').waitFor(); step('billboard: publish, take turns, open, contact, share, stop, edit, add time, delete');
 
   // Sold and deleted
   await s.getByText('Mark as sold').click(); await s.getByRole('button', { name: 'Mark as sold' }).last().click(); await chip(s, 'Sold'); await b.go('car/' + id); await b.getByText('This car is sold').waitFor();
