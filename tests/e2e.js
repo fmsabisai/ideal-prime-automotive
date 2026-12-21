@@ -39,7 +39,7 @@ try {
   await a.getByText('Nothing to check').waitFor(); step('admin logs in first');
 
   // Seller registers and is sent on to the form they wanted
-  await s.go(''); assert.deepEqual(await s.locator('.plan .cost').allInnerTexts(), ['N$100', 'N$175', 'N$300']); assert.equal(await s.locator('.plan.top h3').innerText(), '30 days'); await s.getByRole('link', { name: 'Choose 2 weeks' }).click(); await s.waitForURL(/login/); await s.getByText('Create an account').click(); await s.getByRole('heading', { name: 'Create your account' }).waitFor();
+  await s.go(''); assert.deepEqual(await s.locator('.plan .cost').allInnerTexts(), ['N$100', 'N$175', 'N$300']); assert.match(await s.locator('.plan.top h3').innerText(), /^30 days/); await s.getByRole('link', { name: 'Choose 2 weeks' }).click(); await s.waitForURL(/login/); await s.getByText('Create an account').click(); await s.getByRole('heading', { name: 'Create your account' }).waitFor();
   await s.getByLabel('Email').fill('anna@example.com'); await s.getByLabel('Password').fill('secret123');
   await s.getByRole('button', { name: 'Create account' }).click(); await s.getByText('Enter your name.').waitFor();
   await s.getByLabel('Your name or dealership').fill('Anna <b>Test</b>'); await s.getByLabel('Phone number').fill('081 234 5678'); await s.getByLabel('Town').selectOption('Oshakati');
@@ -82,7 +82,10 @@ try {
   assert.ok(mails.some(m => m.to === 'anna@example.com' && /live/.test(m.subject)) && mails.some(m => m.to === 'boss@example.com' && /N\$175/.test(m.subject) && /14 days/.test(m.body))); step('emails: ' + mails.map(m => m.subject).join(' | '));
 
   // Buyer
-  await b.evaluate(() => sessionStorage.clear()); await b.go(''); await b.locator('.card').waitFor(); await b.shot('06-home');
+  await b.evaluate(() => sessionStorage.clear()); await b.go(''); await b.locator('.card').first().waitFor();
+  const at = () => b.locator('.card').first().evaluate(e => e.getBoundingClientRect().x), x0 = await at(); await b.waitForTimeout(400); assert.ok(await at() < x0 - 5, 'the cars move');
+  await b.shot('06-home'); await b.getByRole('button', { name: 'Pause' }).click(); const x1 = await at(); await b.waitForTimeout(300); assert.equal(await at(), x1); assert.ok(await b.evaluate(() => document.querySelector('.marquee').getBoundingClientRect().bottom <= document.querySelector('.plan').getBoundingClientRect().top));
+  await b.getByRole('link', { name: 'See full catalogue of cars' }).click(); await b.getByRole('heading', { name: 'Cars for sale' }).waitFor(); await b.go(''); step('recent cars move, can be paused, come before the packages, and lead to the catalogue');
   await b.getByLabel('Make').selectOption('Toyota'); await b.getByLabel('Top price').selectOption('400000'); await b.getByRole('button', { name: 'Search cars' }).click(); await b.getByText('1 car', { exact: true }).waitFor();
   await b.getByLabel('Top price').selectOption('200000'); await b.getByText('No cars match').waitFor(); await b.getByLabel('Top price').selectOption('400000'); await b.shot('07-browse'); await b.locator('.card').click();
   await b.getByRole('heading', { name: 'About this car' }).waitFor(); await b.shot('08-car');

@@ -10,16 +10,27 @@ const priceOptions = (sel, first) => [html`<option value="">${first}</option>`, 
 const modelList = make => html`<datalist id="models">${(MAKES[make] || []).map(m => html`<option value="${m}"></option>`)}</datalist>`;
 
 const ABOUT = { d7: 'A quick sale, or a first try.', d14: 'More time for buyers to find you.', d30: 'A full month in front of buyers.' };
-const INCLUDED = [`Up to ${MAX_PHOTOS} photos`, 'Buyers contact you by WhatsApp or phone', 'A picture, video and GIF to share', 'Your time starts when the advert goes live'];
+const INCLUDED = [`Up to ${MAX_PHOTOS} photos`, 'Contact by WhatsApp or phone', 'Picture, video and GIF to share', 'Time starts when it goes live'];
 /** The package cards. The one that costs least per day is highlighted, whatever prices the admin sets. */
 function packages() {
   const list = PLANS.map(x => ({ ...x, price: S.settings.plans[x.id].price })), daily = x => x.price / x.days, low = Math.min(...list.map(daily)), top = list.filter(x => daily(x) === low).pop();
   return html`<section class="wrap plans" id="packages"><h2>Advertise your car</h2><p>Choose how long your advert stays up. You pay once per car, and every package includes the same things.</p>
-    <div class="plan-row">${list.map(x => html`<article class="plan ${x === top ? 'top' : ''}">${x === top && html`<span class="flag">Best value</span>`}
-      <h3>${x.name}</h3><p>${ABOUT[x.id]}</p><p class="cost">${money(x.price)}</p><p class="daily">About ${money(Math.round(daily(x)))} a day</p>
+    <div class="plan-row">${list.map(x => html`<article class="plan ${x === top ? 'top' : ''}">
+      <h3>${x.name}${x === top && html` <span class="flag">Best value</span>`}</h3><p>${ABOUT[x.id]}</p><p class="cost">${money(x.price)}</p><p class="daily">About ${money(Math.round(daily(x)))} a day</p>
       <a class="btn ${x === top ? '' : 'quiet'}" href="#/sell/new" data-plan="${x.id}">Choose ${x.name}</a>
       <ul><li>${x.days} days on the site</li>${INCLUDED.map(t => html`<li>${t}</li>`)}</ul></article>`)}
     <div class="plan all"><h3>Every package includes</h3><ul>${INCLUDED.map(t => html`<li>${t}</li>`)}</ul></div></div></section>`;
+}
+/** Recently posted cars drifting past. The second copy only closes the loop, so readers and the keyboard skip it. */
+const recent = cars => html`<section class="latest"><div class="wrap row"><h2>Recently posted</h2>${cars.length > 0 && html`<button type="button" class="link" id="still">Pause</button>`}</div>
+  ${cars.length ? html`<div class="marquee"><div class="belt"><div class="lap">${cars.slice(0, 12).map(card)}</div><div class="lap" aria-hidden="true">${cars.slice(0, 12).map(card)}</div></div></div>
+    <p class="wrap all-cars"><a class="btn" href="#/cars">See full catalogue of cars</a></p>`
+    : html`<div class="wrap"><div class="empty"><h3>The first cars are on their way</h3><p>Selling a car? Yours could be the first one buyers see.</p><a class="btn" href="#/sell/new">Sell your car</a></div></div>`}</section>`;
+function roll(el) {
+  const m = $('.marquee', el), b = $('#still', el); if (!m) return;
+  $$('img', m).forEach(i => { i.loading = 'eager'; }); $$('[aria-hidden] a', m).forEach(a => { a.tabIndex = -1; });
+  $('.belt', m).style.animationDuration = Math.round($('.lap', m).offsetWidth / 45) + 's'; // same speed for 1 car or 12
+  b.onclick = () => { b.textContent = m.classList.toggle('still') ? 'Play' : 'Pause'; m.scrollLeft = 0; };
 }
 export async function prices(el) { await home(el); $('#packages', el).scrollIntoView(); return 'Prices'; }
 
@@ -37,13 +48,12 @@ export async function home(el) {
       ${field('Top price', 'maxPrice', html`<select id="f-maxPrice" name="maxPrice">${priceOptions('', 'Any price')}</select>`)}
       <button class="btn">Search cars</button><div id="ml">${modelList('')}</div>
     </form></div></section>
+  ${recent(cars)}
   ${packages()}
   ${makes.length > 0 && html`<section class="wrap"><h2>Browse by make</h2><div class="makes">${makes.map(([m, n]) => html`<a href="#/cars?make=${encodeURIComponent(m)}">${m} <span>${n}</span></a>`)}</div></section>`}
-  <section class="wrap latest"><div class="row"><h2>Latest cars</h2>${cars.length > 0 && html`<a href="#/cars">See all ${cars.length}</a>`}</div>
-    ${cars.length ? html`<div class="grid">${cars.slice(0, 12).map(card)}</div>`
-      : html`<div class="empty"><h3>The first cars are on their way</h3><p>Selling a car? Yours could be the first one buyers see.</p><a class="btn" href="#/sell/new">Sell your car</a></div>`}</section>
   ${appBand()}`);
   $$('[data-plan]', el).forEach(b => { b.onclick = () => sessionStorage.setItem('plan', b.dataset.plan); }); // the payment page starts with this one
+  roll(el);
   const f = $('form', el);
   f.make.onchange = () => put($('#ml', el), modelList(f.make.value));
   f.onsubmit = e => { e.preventDefault(); go(values(f)); };

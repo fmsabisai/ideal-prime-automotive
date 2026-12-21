@@ -13,8 +13,8 @@ const card = p => p.locator('.card').first();
 await Promise.all([
   phone('1-home', async () => {}),
   phone('2-cars', async p => { await p.goto(SITE + '#/cars'); await card(p).waitFor(); await card(p).evaluate(e => scrollTo(0, e.getBoundingClientRect().top + scrollY - 80)); }),
-  phone('3-car', async p => { await card(p).click(); await p.locator('#share').waitFor(); }),
-  phone('4-share', async p => { await card(p).click(); await p.locator('#share').click(); await p.locator('.stage img').waitFor(); }),
+  phone('3-car', async p => { await p.goto(SITE + '#/cars'); await p.locator('.results .card').first().click(); await p.locator('#share').waitFor(); }),
+  phone('4-share', async p => { await p.goto(SITE + '#/cars'); await p.locator('.results .card').first().click(); await p.locator('#share').click(); await p.locator('.stage img').waitFor(); }),
   (async () => {
     const p = await b.newPage({ viewport: { width: 1024, height: 500 } }), mark = readFileSync(new URL('../docs/icons/mark-white.png', import.meta.url)).toString('base64');
     await p.setContent(`${face}<style>body{margin:0;height:500px;background:#101012;color:#fff;font-family:Montserrat;display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:40px;padding:0 70px;box-sizing:border-box;border-bottom:14px solid #d9160f}img{width:100%}h1{font-size:58px;line-height:1.15;margin:0;font-weight:300}</style><img src="data:image/png;base64,${mark}"><h1>Find your next car in Namibia</h1>`);
