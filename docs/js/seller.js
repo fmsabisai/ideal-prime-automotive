@@ -92,7 +92,7 @@ export async function edit(el, [id]) {
   models(); f.make.onchange = models;
 
   const draw = () => {
-    $('#pcount', el).textContent = `${pics.length} of ${max()} photos. The first one is the cover.`;
+    $('#pcount', el).textContent = `${pics.length} of ${max()} photos. The first one is the cover. We add our logo to each photo.`;
     put($('.pics', el), html`${pics.map((x, i) => html`<div class="thumb" data-i="${i}">${x.data ? html`<img src="${x.data}" alt="Photo ${i + 1}">` : photo({ id: '', photos: [x.id] }, 0, 240, 'Photo ' + (i + 1))}
       ${i > 0 ? html`<button type="button" data-a="cover">Make cover</button>` : html`<span>Cover</span>`}<button type="button" data-a="off" aria-label="Remove photo ${i + 1}">Remove</button></div>`)}
       ${pics.length < max() && html`<label class="add"><input type="file" accept="image/*" multiple><span>Add photos</span></label>`}`);
@@ -102,7 +102,7 @@ export async function edit(el, [id]) {
     const room = max() - pics.length;
     if (files.length > room) toast(`Only ${room} more ${room === 1 ? 'photo fits' : 'photos fit'} in this package. The rest were left out.`, true);
     for (const x of files.slice(0, room)) {
-      try { pics.push({ data: await D.shrink(x, 1600, .82) }); $('#e-photos', el).textContent = ''; draw(); } catch (e) { toast(e.message, true); }
+      try { pics.push({ data: await D.shrink(x, 1600, .82, true) }); $('#e-photos', el).textContent = ''; draw(); } catch (e) { toast(e.message, true); }
     }
     draw();
   };

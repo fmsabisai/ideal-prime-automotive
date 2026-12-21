@@ -174,8 +174,17 @@ export const getProof = fileId => drive({ action: 'proof', fileId });
 /** Email alerts are a convenience: a failed email must never undo what was saved. */
 export const notify = (kind, id) => { drive({ action: 'notify', kind, id }).catch(e => console.warn('No email sent:', e.message)); };
 
+let logo;
+/** Draws the company logo, large and see-through, into the picture itself, so every copy of it carries the logo. */
+async function stamp(x, w, h) {
+  logo ||= new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => { logo = null; no(new Error('The logo for your photos did not load. Check your connection and add the photo again.')); }; i.src = 'icons/mark-white.png'; });
+  const m = await logo, lw = Math.min(w * .7, h * .7 * m.width / m.height), lh = lw * m.height / m.width;
+  x.save(); x.globalAlpha = .38; x.imageSmoothingQuality = 'high';
+  x.shadowColor = 'rgba(0, 0, 0, .75)'; x.shadowBlur = lw * .012; // keeps the white logo visible on a white car
+  x.drawImage(m, (w - lw) / 2, (h - lh) / 2, lw, lh); x.restore();
+}
 /** Resizes a photo in the browser so uploads stay small on mobile data. Returns a JPEG data URL. */
-export async function shrink(file, max, quality) {
+export async function shrink(file, max, quality, withLogo = false) {
   let bmp;
   try { bmp = await createImageBitmap(file); }
   catch { throw new Error(`“${file.name || 'This file'}” is not a photo this browser can open. Please use a JPG or PNG.`); }
@@ -183,6 +192,7 @@ export async function shrink(file, max, quality) {
   c.width = Math.max(1, Math.round(bmp.width * k)); c.height = Math.max(1, Math.round(bmp.height * k));
   const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
   x.drawImage(bmp, 0, 0, c.width, c.height); bmp.close();
+  if (withLogo) await stamp(x, c.width, c.height);
   return c.toDataURL('image/jpeg', quality);
 }
 export const base64 = dataUrl => dataUrl.split(',')[1];

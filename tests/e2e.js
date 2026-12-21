@@ -86,6 +86,14 @@ try {
   await b.getByLabel('Top price').selectOption('200000'); await b.getByText('No cars match').waitFor(); await b.getByLabel('Top price').selectOption('400000'); await b.shot('07-browse'); await b.locator('.card').click();
   await b.getByRole('heading', { name: 'About this car' }).waitFor(); await b.shot('08-car');
   assert.match(await b.getByText('WhatsApp seller').getAttribute('href'), /wa\.me\/264812345678\?text=Hello/); assert.equal(await b.evaluate(() => window.hacked), undefined); assert.ok(await b.getByText('Anna <b>Test</b>').count()); step('buyer finds the car; WhatsApp link right; typed code stays text');
+  // The stored photo itself carries the logo in the middle and is untouched at the corner; saving is blocked
+  const marked = await b.evaluate(async plain => {
+    const px = async src => { const i = new Image(); i.src = src; await i.decode(); const c = document.createElement('canvas'); c.width = 400; c.height = 300; const x = c.getContext('2d'); x.drawImage(i, 0, 0, 400, 300); return x; };
+    const [p, q] = [await px(plain), await px(document.querySelector('.big img').src)], diff = (...r) => { const m = p.getImageData(...r).data, n = q.getImageData(...r).data; let t = 0; for (let i = 0; i < m.length; i++) t += Math.abs(m[i] - n[i]); return t / m.length; };
+    const im = document.querySelector('.big img'), e = new MouseEvent('contextmenu', { bubbles: true, cancelable: true }); im.dispatchEvent(e); const r = im.getBoundingClientRect();
+    return { middle: diff(70, 90, 260, 130), corner: diff(340, 250, 60, 50), blocked: e.defaultPrevented, under: document.elementFromPoint(r.x + r.width / 2, r.y + 60).tagName };
+  }, 'data:image/jpeg;base64,' + (await pic(0, 'Photo 3')).buffer.toString('base64'));
+  assert.ok(marked.middle > 8 && marked.corner < 3 && marked.blocked && marked.under !== 'IMG', JSON.stringify(marked)); step('photo carries the logo, saving blocked: ' + JSON.stringify(marked));
   // Share box: real files of the right kind and shape
   await b.getByRole('button', { name: 'Share this car' }).click();
   for (const [name, ext, magic] of [['Picture', 'png', '89504e47'], ['GIF', 'gif', '47494638'], ['Video', 'mp4', '66747970']]) {

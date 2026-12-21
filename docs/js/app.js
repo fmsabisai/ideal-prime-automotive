@@ -57,5 +57,7 @@ export async function render() {
 
 $('.skip').onclick = e => { e.preventDefault(); $('#main').focus(); };
 watchPhotos(getThumb);
+// Car photos offer no "Save image" menu and cannot be dragged out. The logo inside each photo covers screenshots.
+for (const type of ['contextmenu', 'dragstart']) document.addEventListener(type, e => { if (e.target.closest?.('.gallery, .strip, .thumb') || e.target.dataset?.photo) e.preventDefault(); });
 addEventListener('hashchange', () => { scrollTo(0, 0); render(); });
 onAccount(() => { booted = true; render(); });

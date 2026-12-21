@@ -134,7 +134,7 @@ export function app(el) {
 export function terms(el) {
   put(el, html`<div class="wrap text"><h1>Terms and privacy</h1>
     <h2>Adverts</h2><p>Ideal Prime Automotive Cc advertises cars for their sellers. The sale is between the buyer and the seller. We check adverts before publishing them, but we do not inspect the cars and cannot guarantee their condition or ownership.</p>
-    <p>Sellers must own the car or have permission to sell it, and must describe it honestly with their own photos. We may refuse or remove an advert and will give the reason.</p>
+    <p>Sellers must own the car or have permission to sell it, and must describe it honestly with their own photos. We add our logo to every photo. We may refuse or remove an advert and will give the reason.</p>
     <h2>Payment</h2><p>Advertising is paid per car, per week, in advance. Paid time starts when the advert goes live. If we refuse an advert after confirming payment, you can fix it and use the time you paid for. For refunds, contact us.</p>
     <h2>Your information</h2><p>Your name, phone numbers, town and car details appear on your public adverts. Your email address and proof of payment are seen only by you and Ideal Prime Automotive. Accounts and adverts are stored with Google Firebase, and photos with Google Drive.</p>
     <p>You can delete your adverts under My cars, and your whole account under Account. We keep payment records for our accounts. <a href="privacy.html">Read the full privacy policy</a>.</p></div>`);
