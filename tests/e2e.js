@@ -10,7 +10,7 @@ await seed(); await new Promise(r => server.listen(5055, r));
 const br = await chromium.launch({ channel: 'chrome' });
 const problems = [], t0 = Date.now();
 const open = async (name, phone) => {
-  const c = await br.newContext({ viewport: phone ? { width: 390, height: 844 } : { width: 1280, height: 850 }, hasTouch: !!phone }), p = await c.newPage();
+  const c = await br.newContext({ viewport: phone ? { width: 360, height: 780 } : { width: 1280, height: 850 }, hasTouch: !!phone }), p = await c.newPage();
   p.setDefaultTimeout(12000);
   p.on('pageerror', e => problems.push(name + ': ' + e.message));
   p.on('console', m => { if (m.type() === 'error' && !/404|fonts/.test(m.text())) problems.push(name + ': ' + m.text()); });
