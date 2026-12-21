@@ -7,6 +7,8 @@ import { missing } from './buyer.js';
 
 const { S } = D;
 export const LABEL = { draft: 'Not paid yet', pending: 'Being checked', live: 'Live', rejected: 'Needs changes', expired: 'Ended', sold: 'Sold' };
+/** The package picked on the main page, if any. */
+const chosen = () => PLANS.find(x => x.id === sessionStorage.getItem('plan'));
 export const chip = st => html`<span class="chip ${st}">${LABEL[st]}</span>`;
 const paidUp = l => creditOf(l) > 0 || ms(l.expiresAt) > Date.now();
 /** A payment waiting for the admin; only the newest one matters for messages. */
@@ -63,6 +65,7 @@ export async function edit(el, [id]) {
   // Each picture is either already in Drive ({ id }) or waiting to be sent ({ data }).
   let pics = v.photos.map(x => ({ id: x })), draftId = l?.id, thumb = null;
   put(el, html`<div class="wrap form"><h1>${isNew ? 'Sell your car' : 'Edit ' + carTitle(l)}</h1>
+    ${isNew && chosen() && html`<p class="note">You chose ${chosen().name} for ${money(S.settings.plans[chosen().id].price)}. You can still change this when you pay.</p>`}
     ${l && statusOf(l) === 'live' && html`<p class="note">Saving sends this advert back for checking, and it is hidden until approved. To change only the price, use “Change price” under <a href="#/my-cars">My cars</a>.</p>`}
     ${l?.status === 'rejected' && l.rejectReason && html`<p class="note">Please fix: ${l.rejectReason}</p>`}
     <form novalidate>
@@ -151,7 +154,7 @@ export async function pay(el, [id]) {
   const s = S.settings, methods = s.methods.filter(m => m.on), ref = payRef(id), renewing = l.status === 'live';
   put(el, html`<div class="wrap narrow"><h1>${renewing ? 'Add time for' : 'Pay to advertise'} ${carTitle(l)}</h1>
     <form novalidate>
-      <fieldset><legend>How long?</legend><div class="picks">${PLANS.map((x, i) => html`<label class="pick"><input type="radio" name="plan" value="${x.id}" ${i === 0 && html`checked`}><span><b>${x.name}</b><br>${money(s.plans[x.id].price)}</span></label>`)}</div><small>${renewing ? 'The new time is added to the time you have left.' : 'Your time starts when the advert goes live.'}</small></fieldset>
+      <fieldset><legend>How long?</legend><div class="picks">${PLANS.map((x, i) => html`<label class="pick"><input type="radio" name="plan" value="${x.id}" ${x === (chosen() || PLANS[0]) && html`checked`}><span><b>${x.name}</b><br>${money(s.plans[x.id].price)}</span></label>`)}</div><small>${renewing ? 'The new time is added to the time you have left.' : 'Your time starts when the advert goes live.'}</small></fieldset>
       <p class="total">To pay <b></b></p>
       ${field('How will you pay?', 'method', select('method', methods.map(m => m.name), '', 'Choose'))}
       <div class="how" hidden></div>
@@ -171,7 +174,7 @@ export async function pay(el, [id]) {
     busy($('form > .btn', el), 'Sending proof…', async () => {
       const proofId = await D.uploadFile('proof', id, D.base64(isPdf ? await D.readFile(file) : await D.shrink(file, 1800, .85)));
       await D.submitPayment(l, { plan: f.elements.plan.value, method: v.method, payerRef: v.payerRef, proofId });
-      toast('Thank you. We will check your payment and email you.'); location.hash = '#/my-cars';
+      sessionStorage.removeItem('plan'); toast('Thank you. We will check your payment and email you.'); location.hash = '#/my-cars';
     });
   };
   return 'Pay';

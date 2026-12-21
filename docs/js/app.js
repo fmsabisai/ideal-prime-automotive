@@ -9,7 +9,7 @@ import * as seller from './seller.js';
 import * as admin from './admin.js';
 
 const routes = {
-  '': buyer.home, cars: buyer.browse, car: buyer.car, help: buyer.help, terms: buyer.terms, app: buyer.app,
+  '': buyer.home, cars: buyer.browse, car: buyer.car, help: buyer.help, terms: buyer.terms, prices: buyer.prices, app: buyer.app,
   login: account.login, account: account.profile,
   sell: seller.edit, pay: seller.pay, 'my-cars': seller.dashboard, admin: admin.desk,
 };
@@ -26,12 +26,12 @@ const ICONS = {
 function shell(page) {
   const link = (to, label, cls = '') => html`<a href="#/${to}" class="${cls}" ${page === to.split('/')[0] && html`aria-current="page"`}>${label}</a>`;
   put($('#top'), html`<div class="wrap bar"><a class="brand" href="#/" aria-label="Ideal Prime Automotive, home"><img src="icons/mark-white.png" alt="" width="545" height="273"><span><b>Ideal Prime</b> Automotive</span></a>
-    <nav aria-label="Main">${link('cars', 'Browse cars')}${S.admin && link('admin', 'Admin')}${S.user ? [link('my-cars', 'My cars'), link('account', 'Account')] : link('login', 'Log in')}${link('sell/new', html`Sell<span>&nbsp;your car</span>`, 'btn')}</nav></div>`);
+    <nav aria-label="Main">${link('cars', 'Browse cars')}${link('prices', 'Prices', 'wide-only')}${S.admin && link('admin', 'Admin')}${S.user ? [link('my-cars', 'My cars'), link('account', 'Account')] : link('login', 'Log in')}${link('sell/new', html`Sell<span>&nbsp;your car</span>`, 'btn')}</nav></div>`);
   const c = S.settings, msg = 'Hello Ideal Prime Automotive, ';
   const out = html`target="_blank" rel="noopener"`, pill = (href, icon, label, cls = '', more = '') => html`<li><a class="pill ${cls}" href="${href}" ${more}>${icon && html`<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[icon]}</svg>`}${label}</a></li>`;
   put($('#foot'), html`<div class="foot"><div class="foot-top"><div class="foot-brand"><img src="icons/mark-white.png" alt="" width="545" height="273"><p><b>Ideal Prime Automotive Cc</b><span>Quality assured</span></p></div>
     <ul aria-label="Contact us">${pill(waLink(c.contactPhone, msg), 'chat', 'WhatsApp us', 'wa', out)}${pill(telLink(c.contactPhone), 'phone', c.contactPhone)}${pill('mailto:' + c.contactEmail, 'mail', c.contactEmail)}${pill('https://www.instagram.com/' + c.instagram + '/', 'instagram', '@' + c.instagram, 'ig', out)}</ul></div>
-    <ul class="foot-nav" aria-label="Pages">${pill('#/cars', '', 'Browse cars')}${pill('#/sell/new', '', 'Sell your car')}${pill('#/help', '', 'How it works')}${pill('#/terms', '', 'Terms and privacy')}${!inApp() && pill('#/app', '', 'Get the Android app')}</ul></div>`);
+    <ul class="foot-nav" aria-label="Pages">${pill('#/cars', '', 'Browse cars')}${pill('#/prices', '', 'Prices')}${pill('#/sell/new', '', 'Sell your car')}${pill('#/help', '', 'How it works')}${pill('#/terms', '', 'Terms and privacy')}${!inApp() && pill('#/app', '', 'Get the Android app')}</ul></div>`);
 }
 
 let turn = 0, booted = false;

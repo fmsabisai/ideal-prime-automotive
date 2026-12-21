@@ -39,12 +39,12 @@ try {
   await a.getByText('Nothing to check').waitFor(); step('admin logs in first');
 
   // Seller registers and is sent on to the form they wanted
-  await s.go('sell/new'); await s.waitForURL(/login/); await s.getByText('Create an account').click(); await s.getByRole('heading', { name: 'Create your account' }).waitFor();
+  await s.go(''); assert.deepEqual(await s.locator('.plan .cost').allInnerTexts(), ['N$100', 'N$175', 'N$300']); assert.equal(await s.locator('.plan.top h3').innerText(), '30 days'); await s.getByRole('link', { name: 'Choose 2 weeks' }).click(); await s.waitForURL(/login/); await s.getByText('Create an account').click(); await s.getByRole('heading', { name: 'Create your account' }).waitFor();
   await s.getByLabel('Email').fill('anna@example.com'); await s.getByLabel('Password').fill('secret123');
   await s.getByRole('button', { name: 'Create account' }).click(); await s.getByText('Enter your name.').waitFor();
   await s.getByLabel('Your name or dealership').fill('Anna <b>Test</b>'); await s.getByLabel('Phone number').fill('081 234 5678'); await s.getByLabel('Town').selectOption('Oshakati');
   await s.shot('01-register-phone'); await s.getByRole('button', { name: 'Create account' }).click();
-  await s.getByRole('heading', { name: 'Sell your car' }).waitFor(); step('register, then back to the sell form');
+  await s.getByRole('heading', { name: 'Sell your car' }).waitFor(); await s.getByText('You chose 2 weeks for N$175.').waitFor(); step('register, then back to the sell form');
 
   // Form checks, photo limit, upload
   const save = () => s.locator('form > .btn').click();
@@ -58,7 +58,7 @@ try {
   await s.getByRole('heading', { name: /Pay to advertise/ }).waitFor(); assert.equal([...files.values()].filter(f => f.shared).length, 5); step('advert saved, 5 photos in Drive');
 
   // Pay
-  assert.match(await s.locator('.total').innerText(), /N\$100/); await s.getByText('30 days').click(); assert.match(await s.locator('.total').innerText(), /N\$300/); await s.getByText('2 weeks').click(); assert.match(await s.locator('.total').innerText(), /N\$175/);
+  assert.match(await s.locator('.total').innerText(), /N\$175/); await s.getByText('1 week').click(); assert.match(await s.locator('.total').innerText(), /N\$100/); await s.getByText('30 days').click(); assert.match(await s.locator('.total').innerText(), /N\$300/); await s.getByText('2 weeks').click(); assert.match(await s.locator('.total').innerText(), /N\$175/);
   await s.getByLabel('How will you pay?').selectOption('FNB eWallet'); await s.locator('.how', { hasText: '0810387732' }).waitFor(); await s.getByLabel('Name or number you paid from').fill('0812345678');
   await s.locator('#f-proof').setInputFiles(await pic(200, 'proof')); await s.shot('03-pay-phone'); await save();
   await chip(s, 'Being checked'); await s.shot('04-my-cars-phone');

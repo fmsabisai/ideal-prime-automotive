@@ -6,7 +6,7 @@ import { TEST } from './config.js';
 import { carTitle, money, group } from './logic.js';
 
 const W = 1080, H = 1920, PHOTO_Y = 300, PHOTO_H = 810, FPS = 30, SLIDE = 2.2, FADE = .5, MAX_PHOTOS = 5;
-const HEAD = '"Red Hat Display", system-ui, sans-serif', TEXT = '"Red Hat Text", system-ui, sans-serif';
+const HEAD = 'Montserrat, system-ui, sans-serif', TEXT = HEAD;
 const pause = () => new Promise(r => setTimeout(r));
 
 /* ---------- the design ---------- */
@@ -15,7 +15,7 @@ const image = src => new Promise((ok, no) => {
   i.onload = () => ok(i); i.onerror = () => no(new Error('photo')); i.src = src;
 });
 async function prepare(l) {
-  await Promise.allSettled([document.fonts.load(`900 80px ${HEAD}`), document.fonts.load(`700 48px ${TEXT}`), document.fonts.load(`500 44px ${TEXT}`)]);
+  await Promise.allSettled([document.fonts.load(`500 80px ${HEAD}`), document.fonts.load(`500 48px ${TEXT}`), document.fonts.load(`400 44px ${TEXT}`)]);
   // This address, unlike Drive's own, lets a page reuse the photo in a drawing.
   const url = id => TEST ? `/photo/${id}` : `https://lh3.googleusercontent.com/d/${encodeURIComponent(id)}=w1400`;
   const got = await Promise.allSettled(l.photos.slice(0, MAX_PHOTOS).map(id => image(url(id))));
@@ -27,7 +27,7 @@ async function prepare(l) {
 /** Splits a title over at most two lines, shrinking the letters until it fits. */
 function fitTitle(x, text, width) {
   for (let size = 88; ; size -= 6) {
-    x.font = `900 ${size}px ${HEAD}`;
+    x.font = `500 ${size}px ${HEAD}`;
     const lines = [''];
     for (const w of text.split(/\s+/)) {
       const next = (lines.at(-1) + ' ' + w).trim();
@@ -51,7 +51,7 @@ function draw(x, d, at, { moving = false, zoom = moving, scale = 1 } = {}) {
   x.setTransform(scale, 0, 0, scale, 0, 0); x.globalAlpha = 1; x.textAlign = 'left'; x.textBaseline = 'alphabetic';
   x.fillStyle = '#101012'; x.fillRect(0, 0, W, H);
   x.drawImage(mark, 60, 128, 236, 236 * mark.height / mark.width);
-  x.fillStyle = '#fff'; x.font = `900 54px ${HEAD}`; x.fillText('Ideal Prime', 326, 186); x.font = `700 40px ${HEAD}`; x.fillText('Automotive', 326, 236);
+  x.fillStyle = '#fff'; x.font = `500 54px ${HEAD}`; x.fillText('Ideal Prime', 326, 186); x.font = `500 40px ${HEAD}`; x.fillText('Automotive', 326, 236);
 
   const i = Math.min(n - 1, Math.floor(at / each)), into = at - i * each, z = t => zoom ? 1 + .07 * t / each : 1;
   drawPhoto(x, photos[i], z(into), 1);
@@ -62,17 +62,17 @@ function draw(x, d, at, { moving = false, zoom = moving, scale = 1 } = {}) {
     x.fillStyle = 'rgba(255,255,255,.45)'; x.fillRect(px, PHOTO_Y + 24, w, 8); x.fillStyle = '#fff'; x.fillRect(px, PHOTO_Y + 24, w * done, 8);
   });
 
-  x.font = `900 104px ${HEAD}`; const price = money(l.price), pw = x.measureText(price).width + 60 + 80;
-  x.fillStyle = '#b80a06'; x.beginPath(); x.moveTo(0, 1036); x.lineTo(pw + 36, 1036); x.lineTo(pw, 1190); x.lineTo(0, 1190); x.fill();
+  x.font = `500 104px ${HEAD}`; const price = money(l.price), pw = x.measureText(price).width + 60 + 80;
+  x.fillStyle = '#d9160f'; x.beginPath(); x.moveTo(0, 1036); x.lineTo(pw + 36, 1036); x.lineTo(pw, 1190); x.lineTo(0, 1190); x.fill();
   x.fillStyle = '#fff'; x.fillText(price, 60, 1150);
 
   const { size, lines } = fitTitle(x, carTitle(l), W - 120); let y = 1200;
-  x.font = `900 ${size}px ${HEAD}`; for (const s of lines) { y += size * 1.12; x.fillText(s, 60, y); }
-  x.fillStyle = '#d6d6da'; x.font = `500 44px ${TEXT}`; y += 72;
+  x.font = `500 ${size}px ${HEAD}`; for (const s of lines) { y += size * 1.12; x.fillText(s, 60, y); }
+  x.fillStyle = '#d6d6da'; x.font = `400 44px ${TEXT}`; y += 72;
   x.fillText(`${group(l.mileage)} km  ·  ${l.gearbox}  ·  ${l.fuel}`, 60, y, W - 120); y += 60; x.fillText(l.town, 60, y, W - 120);
-  y += 44; x.fillStyle = '#b80a06'; x.fillRect(60, y, 120, 8);
-  x.fillStyle = '#fff'; x.font = `700 50px ${TEXT}`; y += 78; x.fillText('WhatsApp or call ' + (l.whatsapp || l.phone), 60, y, W - 120);
-  x.fillStyle = '#d6d6da'; x.font = `500 40px ${TEXT}`; y += 58; x.fillText('ideal-prime-automotive.web.app', 60, y, W - 120);
+  y += 44; x.fillStyle = '#d9160f'; x.fillRect(60, y, 120, 8);
+  x.fillStyle = '#fff'; x.font = `500 50px ${TEXT}`; y += 78; x.fillText('WhatsApp or call ' + (l.whatsapp || l.phone), 60, y, W - 120);
+  x.fillStyle = '#d6d6da'; x.font = `400 40px ${TEXT}`; y += 58; x.fillText('ideal-prime-automotive.web.app', 60, y, W - 120);
 }
 const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d', { willReadFrequently: w < 600 })]; };
 
