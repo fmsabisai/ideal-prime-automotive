@@ -1,0 +1,7 @@
+# Private business documents and voice notes: never publish
+source_data/
+node_modules/
+.firebase/
+*.log
+.env*
+*-debug.log

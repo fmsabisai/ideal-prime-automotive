@@ -1,0 +1,130 @@
+// Pages anyone can open without an account.
+import { html, $, $$, put, card, photo, field, input, select, options, date, values, toast } from './ui.js';
+import { S, liveCars, getCar } from './data.js';
+import { MAKES, TOWNS, BODIES, FUELS, GEARS, PHOTO_LIMIT, applyFilters, statusOf, carTitle, money, group, waLink, telLink, intlPhone, ms } from './logic.js';
+
+const PRICES = [50000, 75000, 100000, 150000, 200000, 300000, 400000, 500000, 750000, 1000000];
+const go = f => { location.hash = '#/cars?' + new URLSearchParams(Object.entries(f).filter(([, v]) => v)); };
+const priceOptions = (sel, first) => [html`<option value="">${first}</option>`, ...PRICES.map(p => html`<option value="${p}" ${String(p) === sel && html`selected`}>${money(p)}</option>`)];
+const modelList = make => html`<datalist id="models">${(MAKES[make] || []).map(m => html`<option value="${m}"></option>`)}</datalist>`;
+
+export async function home(el) {
+  const cars = applyFilters(await liveCars()), p = S.settings.packages;
+  const counts = {}; cars.forEach(c => { counts[c.make] = (counts[c.make] || 0) + 1; });
+  const makes = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 12);
+  put(el, html`
+  <section class="hero"><div class="wrap">
+    <h1>Find your next car in Namibia</h1>
+    <p>Every advert is checked before it goes live. Contact the seller directly.</p>
+    <form class="search">
+      ${field('Make', 'make', select('make', Object.keys(MAKES), '', 'Any make'))}
+      ${field('Model', 'model', input('model', '', html`list="models" placeholder="Any model" autocomplete="off"`))}
+      ${field('Top price', 'maxPrice', html`<select id="f-maxPrice" name="maxPrice">${priceOptions('', 'Any price')}</select>`)}
+      <button class="btn">Search cars</button><div id="ml">${modelList('')}</div>
+    </form></div></section>
+  ${makes.length > 0 && html`<section class="wrap"><h2>Browse by make</h2><div class="makes">${makes.map(([m, n]) => html`<a href="#/cars?make=${encodeURIComponent(m)}">${m} <span>${n}</span></a>`)}</div></section>`}
+  <section class="wrap"><div class="row"><h2>Latest cars</h2>${cars.length > 0 && html`<a href="#/cars">See all ${cars.length}</a>`}</div>
+    ${cars.length ? html`<div class="grid">${cars.slice(0, 12).map(card)}</div>`
+      : html`<div class="empty"><h3>The first cars are on their way</h3><p>Selling a car? Yours could be the first one buyers see.</p><a class="btn" href="#/sell/new">Sell your car</a></div>`}</section>
+  <section class="wrap sellband"><div><h2>Sell your car here</h2><p>Post it, pay for the weeks you want, and buyers contact you on WhatsApp or by phone.</p><a class="btn" href="#/sell/new">Sell your car</a></div>
+    <dl><div><dt>Standard</dt><dd><b>${money(p.standard.price)}</b> per week</dd><dd>Up to ${PHOTO_LIMIT.standard} photos</dd></div>
+    <div><dt>Premium</dt><dd><b>${money(p.premium.price)}</b> per week</dd><dd>Up to ${PHOTO_LIMIT.premium} photos, shown first</dd></div></dl></section>`);
+  const f = $('form', el);
+  f.make.onchange = () => put($('#ml', el), modelList(f.make.value));
+  f.onsubmit = e => { e.preventDefault(); go(values(f)); };
+}
+
+export async function browse(el, _, f) {
+  const cars = await liveCars(), makes = Object.keys(MAKES), years = Array.from({ length: 40 }, (_, i) => String(new Date().getFullYear() + 1 - i));
+  const used = k => [...new Set(cars.map(c => c[k]).filter(Boolean))].sort();
+  put(el, html`<div class="wrap browse"><h1>Cars for sale</h1>
+    <details class="filters" ${matchMedia('(min-width: 900px)').matches && html`open`}><summary>Filter cars</summary><form>
+      ${field('Search', 'q', input('q', f.q, html`type="search" placeholder="For example: white Hilux"`))}
+      ${field('Make', 'make', select('make', makes, f.make, 'Any make'))}
+      ${field('Model', 'model', input('model', f.model, html`list="models" placeholder="Any model" autocomplete="off"`))}<div id="ml">${modelList(f.make)}</div>
+      <div class="pair">${field('Lowest price', 'minPrice', html`<select id="f-minPrice" name="minPrice">${priceOptions(f.minPrice, 'Any')}</select>`)}${field('Top price', 'maxPrice', html`<select id="f-maxPrice" name="maxPrice">${priceOptions(f.maxPrice, 'Any')}</select>`)}</div>
+      <div class="pair">${field('From year', 'minYear', select('minYear', years, f.minYear, 'Any'))}${field('To year', 'maxYear', select('maxYear', years, f.maxYear, 'Any'))}</div>
+      ${field('Most kilometres', 'maxKm', html`<select id="f-maxKm" name="maxKm"><option value="">Any</option>${[50000, 100000, 150000, 200000, 300000].map(k => html`<option value="${k}" ${String(k) === f.maxKm && html`selected`}>${group(k)} km</option>`)}</select>`)}
+      ${field('Town', 'town', select('town', [...new Set([...used('town'), ...(f.town ? [f.town] : [])])], f.town, 'All towns'))}
+      <div class="pair">${field('Gearbox', 'gearbox', select('gearbox', GEARS, f.gearbox, 'Any'))}${field('Fuel', 'fuel', select('fuel', FUELS, f.fuel, 'Any'))}</div>
+      ${field('Body type', 'body', select('body', BODIES, f.body, 'Any'))}
+      <button type="button" class="link" id="clear">Clear filters</button></form></details>
+    <div class="results"><div class="row"><p id="count" role="status"></p><label class="sort">Sort <select id="sort">${[['', 'Newest'], ['priceLow', 'Lowest price'], ['priceHigh', 'Highest price'], ['yearNew', 'Newest model'], ['kmLow', 'Lowest kilometres']].map(([v, t]) => html`<option value="${v}" ${v === (f.sort || '') && html`selected`}>${t}</option>`)}</select></label></div>
+      <div id="list"></div></div></div>`);
+  const form = $('form', el), sort = $('#sort', el); let shown = 24;
+  const draw = () => {
+    const v = { ...values(form), sort: sort.value }, hits = applyFilters(cars, v);
+    history.replaceState(null, '', '#/cars?' + new URLSearchParams(Object.entries(v).filter(([, x]) => x)));
+    $('#count', el).textContent = hits.length === 1 ? '1 car' : hits.length + ' cars';
+    put($('#list', el), hits.length ? html`<div class="grid">${hits.slice(0, shown).map(card)}</div>${hits.length > shown && html`<button class="btn quiet" id="more">Show more cars</button>`}`
+      : html`<div class="empty"><h3>No cars match</h3><p>Try a higher price, another town, or fewer filters.</p></div>`);
+    const more = $('#more', el); if (more) more.onclick = () => { shown += 24; draw(); };
+  };
+  form.oninput = e => { shown = 24; if (e.target.name === 'make') put($('#ml', el), modelList(form.make.value)); draw(); };
+  form.onsubmit = e => { e.preventDefault(); draw(); if (!matchMedia('(min-width: 900px)').matches) $('details', el).open = false; };
+  sort.onchange = draw;
+  $('#clear', el).onclick = () => { $$('input,select', form).forEach(i => { i.value = ''; }); put($('#ml', el), modelList('')); draw(); };
+  draw();
+  return 'Cars for sale';
+}
+
+export async function car(el, [id]) {
+  const l = id && await getCar(id);
+  if (!l) return missing(el);
+  const st = statusOf(l), mine = S.user?.uid === l.ownerUid, t = carTitle(l);
+  if (st !== 'live' && !mine && !S.admin) {
+    put(el, html`<div class="wrap empty"><h1>${st === 'sold' ? 'This car is sold' : 'This advert has ended'}</h1><p>${t} is no longer advertised here.</p><a class="btn" href="#/cars?make=${encodeURIComponent(l.make)}">See other ${l.make === 'Other' ? 'cars' : l.make + ' cars'}</a></div>`);
+    return t;
+  }
+  const url = location.href.split('#')[0] + '#/car/' + id, hi = `Hello, I saw your ${t} (${money(l.price)}) on Ideal Prime Automotive. Is it still available? ${url}`;
+  const spec = [['Year', l.year], ['Kilometres', group(l.mileage) + ' km'], ['Gearbox', l.gearbox], ['Fuel', l.fuel], ['Body', l.body], ['Colour', l.colour], ['Town', l.town]].filter(([, v]) => v);
+  put(el, html`<div class="wrap car">
+    ${st !== 'live' && html`<p class="note">Only you can see this page. This advert is not live.</p>`}
+    <div class="gallery"><button type="button" class="big" aria-label="Open photo full screen">${photo(l, 0, 1600, t)}</button>
+      ${l.photos.length > 1 && html`<div class="strip">${l.photos.map((_, i) => html`<button type="button" data-i="${i}" aria-label="Photo ${i + 1} of ${l.photos.length}" ${i === 0 && html`aria-current="true"`}>${photo({ ...l, id: '' }, i, 240, '')}</button>`)}</div>`}</div>
+    <div class="info"><h1>${t}</h1><p class="price">${money(l.price)}${l.negotiable && html` <small>Negotiable</small>`}</p>
+      <dl class="spec">${spec.map(([k, v]) => html`<div><dt>${k}</dt><dd>${v}</dd></div>`)}</dl>
+      <div class="contact"><p><b>${l.sellerName}</b> · ${l.sellerType}</p>
+        ${intlPhone(l.whatsapp || l.phone) && html`<a class="btn wa" href="${waLink(l.whatsapp || l.phone, hi)}" target="_blank" rel="noopener">WhatsApp seller</a>`}
+        <a class="btn quiet" href="${telLink(l.phone)}">Call ${l.phone}</a></div>
+      <p class="acts"><button class="link" id="share">Share this car</button><a href="${waLink(S.settings.contactPhone, 'I want to report this advert: ' + url)}" target="_blank" rel="noopener">Report this advert</a></p></div>
+    <div class="about">${l.description && html`<h2>About this car</h2><p class="desc">${l.description}</p>`}
+      <h2>Buy safely</h2><ul><li>See and drive the car before you pay anything.</li><li>Check that the registration papers and the seller’s ID match.</li><li>Meet in a public place, and do not send a deposit to hold a car you have not seen.</li></ul>
+      ${ms(l.publishedAt) > 0 && html`<p class="meta">Advertised ${date(ms(l.publishedAt))}</p>`}</div></div>`);
+  const big = $('.big', el);
+  $$('.strip button', el).forEach(b => { b.onclick = () => {
+    put(big, photo(l, +b.dataset.i, 1600, `${t}, photo ${+b.dataset.i + 1}`));
+    $$('.strip button', el).forEach(x => x.toggleAttribute('aria-current', x === b)); b.setAttribute('aria-current', 'true');
+  }; });
+  big.onclick = () => (document.fullscreenElement ? document.exitFullscreen() : big.requestFullscreen?.())?.catch?.(() => {});
+  $('#share', el).onclick = async () => {
+    try { if (navigator.share) await navigator.share({ title: t, text: `${t}, ${money(l.price)}`, url }); else { await navigator.clipboard.writeText(url); toast('Link copied.'); } }
+    catch (e) { if (e.name !== 'AbortError') toast('Copy the address from your browser to share it.', true); }
+  };
+  return t;
+}
+
+export function missing(el) {
+  put(el, html`<div class="wrap empty"><h1>We could not find that</h1><p>The advert may have ended or been removed.</p><a class="btn" href="#/cars">Browse cars</a></div>`);
+  return 'Not found';
+}
+export function help(el) {
+  const p = S.settings.packages;
+  put(el, html`<div class="wrap text"><h1>How it works</h1>
+    <h2>Selling</h2><ol><li>Create an account with your name and phone number.</li><li>Add your car: details, price and photos.</li>
+    <li>Choose Standard (${money(p.standard.price)} per week, up to ${PHOTO_LIMIT.standard} photos) or Premium (${money(p.premium.price)} per week, up to ${PHOTO_LIMIT.premium} photos and shown first).</li>
+    <li>Pay by wallet or bank transfer and upload your proof of payment.</li><li>We check the payment and the advert, then publish it. Your paid weeks start when the advert goes live, not before.</li></ol>
+    <h2>While your car is live</h2><p>You can change the price or mark the car as sold at any time. Any other change is checked again before buyers see it, and your paid time keeps running during that check. You can add more weeks whenever you like.</p>
+    <h2>Buying</h2><p>Browsing is free and needs no account. You deal directly with the seller by WhatsApp or phone.</p>
+    <p><a class="btn" href="#/sell/new">Sell your car</a></p></div>`);
+  return 'How it works';
+}
+export function terms(el) {
+  put(el, html`<div class="wrap text"><h1>Terms and privacy</h1>
+    <h2>Adverts</h2><p>Ideal Prime Automotive Cc advertises cars for their sellers. The sale is between the buyer and the seller. We check adverts before publishing them, but we do not inspect the cars and cannot guarantee their condition or ownership.</p>
+    <p>Sellers must own the car or have permission to sell it, and must describe it honestly with their own photos. We may refuse or remove an advert and will give the reason.</p>
+    <h2>Payment</h2><p>Advertising is paid per car, per week, in advance. Paid time starts when the advert goes live. If we refuse an advert after confirming payment, you can fix it and use the time you paid for. For refunds, contact us.</p>
+    <h2>Your information</h2><p>Your name, phone numbers, town and car details appear on your public adverts. Your email address and proof of payment are seen only by you and Ideal Prime Automotive. Accounts and adverts are stored with Google Firebase, and photos with Google Drive.</p>
+    <p>You can delete your adverts yourself. To delete your account, contact us at <a href="mailto:${S.settings.contactEmail}">${S.settings.contactEmail}</a>.</p></div>`);
+  return 'Terms and privacy';
+}

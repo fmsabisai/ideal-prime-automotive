@@ -1,0 +1,109 @@
+// Full journey in a real browser: register, post, pay, approve, find, contact, edit, sell.
+import assert from 'node:assert/strict';
+import { mkdirSync } from 'node:fs';
+import { chromium } from 'playwright-core';
+import { server, seed, files, mails } from './dev-server.js';
+
+const OUT = process.env.SHOTS || 'node_modules/.shots', URL_ = 'http://localhost:5055/';
+mkdirSync(OUT, { recursive: true });
+await seed(); await new Promise(r => server.listen(5055, r));
+const br = await chromium.launch({ channel: 'chrome' });
+const problems = [], t0 = Date.now();
+const open = async (name, phone) => {
+  const c = await br.newContext({ viewport: phone ? { width: 390, height: 844 } : { width: 1280, height: 850 }, hasTouch: !!phone }), p = await c.newPage();
+  p.setDefaultTimeout(12000);
+  p.on('pageerror', e => problems.push(name + ': ' + e.message));
+  p.on('console', m => { if (m.type() === 'error' && !/404|fonts/.test(m.text())) problems.push(name + ': ' + m.text()); });
+  p.go = async h => { await p.goto(URL_ + '#/' + h); await p.reload(); await p.waitForFunction(() => !document.querySelector('.loading')); };
+  p.shot = async n => {
+    await p.waitForTimeout(250); await p.screenshot({ path: `${OUT}/${n}.png`, fullPage: true });
+    const over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); if (over > 0) problems.push(`${n}: page is ${over}px too wide`);
+  };
+  return p;
+};
+const step = s => console.log(`ok ${((Date.now() - t0) / 1000).toFixed(0)}s  ${s}`);
+const chip = (p, t) => p.locator('.chip', { hasText: t }).first().waitFor();
+
+try {
+  const [s, a, b] = await Promise.all([open('seller', true), open('admin'), open('buyer')]);
+  // Draw simple stand-in photos in the browser
+  const pic = async (hue, label, type = 'image/jpeg') => ({ name: label + '.jpg', mimeType: type, buffer: Buffer.from((await b.evaluate(([h, t]) => {
+    const c = document.createElement('canvas'); c.width = 1800; c.height = 1350; const x = c.getContext('2d');
+    x.fillStyle = '#cfd6dc'; x.fillRect(0, 0, 1800, 1350); x.fillStyle = '#8d8f8a'; x.fillRect(0, 900, 1800, 450); x.fillStyle = `hsl(${h} 45% 42%)`; x.fillRect(250, 640, 1300, 300); x.fillRect(560, 430, 640, 230);
+    x.fillStyle = '#111'; for (const k of [520, 1280]) { x.beginPath(); x.arc(k, 940, 120, 0, 7); x.fill(); } x.font = '60px sans-serif'; x.fillText(t, 60, 100); return c.toDataURL('image/jpeg', .8).split(',')[1];
+  }, [hue, label])), 'base64') });
+  await b.go(''); await b.getByText('The first cars are on their way').waitFor(); step('empty home page');
+
+  // The first admin login saves the prices that payments are checked against
+  await a.go('login?next=admin'); await a.getByLabel('Email').fill('boss@example.com'); await a.getByLabel('Password').fill('secret123'); await a.getByRole('button', { name: 'Log in', exact: true }).click();
+  await a.getByText('Nothing to check').waitFor(); step('admin logs in first');
+
+  // Seller registers and is sent on to the form they wanted
+  await s.go('sell/new'); await s.waitForURL(/login/); await s.getByText('Create an account').click();
+  await s.getByLabel('Email').fill('anna@example.com'); await s.getByLabel('Password').fill('secret123');
+  await s.getByRole('button', { name: 'Create account' }).click(); await s.getByText('Enter your name.').waitFor();
+  await s.getByLabel('Your name or dealership').fill('Anna <b>Test</b>'); await s.getByLabel('Phone number').fill('081 234 5678'); await s.getByLabel('Town').selectOption('Oshakati');
+  await s.shot('01-register-phone'); await s.getByRole('button', { name: 'Create account' }).click();
+  await s.getByRole('heading', { name: 'Sell your car' }).waitFor(); step('register, then back to the sell form');
+
+  // Form checks, photo limit, upload
+  const save = () => s.locator('form > .btn').click();
+  await save(); await s.getByText('Choose the make.').waitFor(); await s.getByText('Add at least one photo.').waitFor();
+  await s.locator('.add input').setInputFiles(await Promise.all(Array.from({ length: 8 }, (_, i) => pic(0, 'Photo ' + (i + 1)))));
+  await s.getByText('6 of 6 photos').waitFor(); step('required fields and the 6 photo limit');
+  await s.getByLabel('Make', { exact: true }).selectOption('Toyota'); await s.getByLabel('Model').fill('Hilux 2.8 GD-6'); await s.getByLabel('Year').fill('2019'); await s.getByLabel('Kilometres').fill('98 000 km');
+  await s.getByLabel('Gearbox').selectOption('Manual'); await s.getByLabel('Fuel').selectOption('Diesel'); await s.getByLabel('Body type').selectOption('Bakkie (double cab)'); await s.getByLabel('Colour').fill('Red');
+  await s.getByLabel('Description').fill('Full service history.\n<script>window.hacked=1</script>'); await s.getByLabel('Price in N$').fill('N$ 385,000');
+  await s.locator('.thumb').nth(2).getByText('Make cover').click(); await s.shot('02-sell-form-phone'); await save();
+  await s.getByRole('heading', { name: /Pay to advertise/ }).waitFor(); assert.equal([...files.values()].filter(f => f.shared).length, 6); step('advert saved, 6 photos in Drive');
+
+  // Pay
+  await s.getByLabel('How many weeks?').selectOption('2'); assert.match(await s.locator('.total').innerText(), /N\$300/);
+  await s.getByLabel('How will you pay?').selectOption('FNB eWallet'); await s.locator('.how', { hasText: '0810387732' }).waitFor(); await s.getByLabel('Name or number you paid from').fill('0812345678');
+  await s.locator('#f-proof').setInputFiles(await pic(200, 'proof')); await s.shot('03-pay-phone'); await save();
+  await chip(s, 'Being checked'); await s.shot('04-my-cars-phone');
+  const proof = [...files.entries()].find(([, f]) => f.name.startsWith('proof-')); assert.equal(proof[1].shared, false);
+  assert.equal((await fetch(URL_ + 'photo/' + proof[0])).status, 404); await b.go(''); await b.getByText('The first cars are on their way').waitFor(); step('N$300 for 2 weeks, proof is private, advert not public yet');
+
+  // Another account cannot use the script on this advert or see the proof
+  const id = (await s.locator('article').getAttribute('data-id')), c = await open('other');
+  await c.go('login?new=1'); await c.getByLabel('Email').fill('eve@example.com'); await c.getByLabel('Password').fill('secret123'); await c.getByLabel('Your name or dealership').fill('Eve'); await c.getByLabel('Phone number').fill('0850000000'); await c.getByLabel('Town').selectOption('Rundu'); await c.getByRole('button', { name: 'Create account' }).click(); await c.getByRole('heading', { name: 'My cars' }).waitFor();
+  const err = await c.evaluate(async ([id, proof, photo]) => { const D = await import('/js/data.js'); const t = f => f().then(() => 'ALLOWED', e => e.message); return [await t(() => D.getProof(proof)), await t(() => D.uploadFile('car', id, '/9j/AAAA')), await t(() => D.removePhoto(id, photo)), await t(() => D.removePhoto(id, proof))]; }, [id, proof[0], [...files.keys()][0]]);
+  assert.ok(err.every(e => e !== 'ALLOWED'), err.join()); await c.go('admin'); await c.getByText('Admin only').waitFor(); await c.go('sell/' + id); await c.getByText('We could not find that').waitFor(); await c.context().close(); step('other accounts are kept out: ' + err.join(' | '));
+
+  // Admin rejects the advert, seller fixes it, admin publishes
+  await a.go('admin');
+  await a.getByRole('heading', { name: '2019 Toyota Hilux 2.8 GD-6' }).waitFor(); await a.getByText('Show proof of payment').click(); await a.locator('.proof img').waitFor(); await a.shot('05-admin-queue');
+  await a.getByText('Advert needs changes').click(); await a.getByLabel('What must the seller change?').fill('Please say if it has a spare key.'); await a.getByRole('button', { name: 'Send' }).click();
+  await a.waitForFunction(() => document.querySelector('.check button[data-do=publish]')); await s.go('my-cars'); await s.getByText('spare key').waitFor();
+  await s.getByRole('link', { name: 'Edit' }).click(); await s.getByLabel('Description').fill('Full service history. Two keys.\n<script>window.hacked=1</script>'); await save(); await chip(s, 'Being checked');
+  await a.go('admin'); await a.getByText('Confirm payment and publish').click(); await a.getByText('Nothing to check').waitFor(); step('rejected with a reason, fixed, published in one click');
+  assert.ok(mails.some(m => m.to === 'anna@example.com' && /live/.test(m.subject)) && mails.some(m => m.to === 'boss@example.com' && /N\$300/.test(m.subject))); step('emails: ' + mails.map(m => m.subject).join(' | '));
+
+  // Buyer
+  await b.evaluate(() => sessionStorage.clear()); await b.go(''); await b.locator('.card').waitFor(); await b.shot('06-home');
+  await b.getByLabel('Make').selectOption('Toyota'); await b.getByLabel('Top price').selectOption('400000'); await b.getByRole('button', { name: 'Search cars' }).click(); await b.getByText('1 car', { exact: true }).waitFor();
+  await b.getByLabel('Top price').selectOption('200000'); await b.getByText('No cars match').waitFor(); await b.getByLabel('Top price').selectOption('400000'); await b.shot('07-browse'); await b.locator('.card').click();
+  await b.getByRole('heading', { name: 'About this car' }).waitFor(); await b.shot('08-car');
+  assert.match(await b.getByText('WhatsApp seller').getAttribute('href'), /wa\.me\/264812345678\?text=Hello/); assert.equal(await b.evaluate(() => window.hacked), undefined); assert.ok(await b.getByText('Anna <b>Test</b>').count()); step('buyer finds the car; WhatsApp link right; typed code stays text');
+  const ph = await open('phone', true); await ph.go(''); await ph.shot('09-home-phone'); await ph.go('cars'); await ph.shot('10-browse-phone'); await ph.go('car/' + id); await ph.shot('11-car-phone');
+
+  // Live seller actions
+  await s.go('my-cars'); await s.getByText('14 days left').waitFor(); await s.getByText('Change price').click(); await s.getByLabel('New price in N$').fill('370000'); await s.getByRole('button', { name: 'Save price' }).click(); await s.getByText('N$370 000').waitFor(); await chip(s, 'Live');
+  await s.getByRole('link', { name: 'Add weeks' }).click(); await s.getByText('Premium').click(); await s.getByLabel('How will you pay?').selectOption('PayToday'); await s.getByLabel('Name or number you paid from').fill('Anna'); await s.locator('#f-proof').setInputFiles(await pic(90, 'proof2')); assert.match(await s.locator('.total').innerText(), /N\$250/); await save(); await s.getByText('checking your payment for more weeks').waitFor();
+  await a.go('admin'); await a.getByText('Confirm payment and add weeks').click(); await a.getByText('Nothing to check').waitFor(); await s.go('my-cars'); await s.getByText('21 days left').waitFor(); step('price change stays live; renewal adds 7 days');
+  await b.evaluate(() => sessionStorage.clear()); await b.go('cars'); await b.getByText('Featured').waitFor(); step('upgraded to Premium: featured');
+
+  // Admin pages
+  await a.go('admin/cars'); await a.locator('.mine article').waitFor(); await a.shot('12-admin-cars'); await a.go('admin/payments'); assert.match(await a.locator('.sums').innerText(), /N\$550/); await a.shot('13-admin-payments');
+  await a.go('admin/settings'); await a.getByLabel('Standard, N$').fill('160'); await a.locator('form > .btn').click(); await a.getByText('Saved. Sellers see this now.').waitFor(); await a.shot('14-admin-settings'); await b.go('help'); await b.getByText('N$160 per week').waitFor(); step('payments add up to N$550; price change shows on the site');
+
+  // Sold and deleted
+  await s.getByText('Mark as sold').click(); await s.getByRole('button', { name: 'Mark as sold' }).last().click(); await chip(s, 'Sold'); await b.go('car/' + id); await b.getByText('This car is sold').waitFor();
+  await s.getByRole('button', { name: 'Delete' }).click(); await s.getByRole('button', { name: 'Delete advert' }).click(); await s.getByText('You have no cars here yet').waitFor(); assert.ok([...files.values()].filter(f => f.shared).every(f => f.trashed)); await b.go('car/' + id); await b.getByText('We could not find that').waitFor(); step('sold, deleted, photos removed from Drive');
+  await b.go('terms'); await b.shot('15-terms'); await b.go('nonsense'); await b.getByText('We could not find that').waitFor();
+  assert.deepEqual(problems, []); console.log('ALL PASSED');
+} catch (e) {
+  console.error('FAILED:', e.message.slice(0, 900)); console.error('Problems:', problems.slice(0, 12)); process.exitCode = 1;
+  await Promise.all(br.contexts().flatMap((c, i) => c.pages().map(p => p.screenshot({ path: `${OUT}/fail-${i}.png` }).catch(() => {}))));
+} finally { await br.close(); server.close(); server.closeAllConnections(); }

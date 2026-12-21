@@ -1,0 +1,40 @@
+# Ideal Prime Automotive
+
+A car advertising site for Namibia. Sellers pay per car, per week. The admin checks each payment and advert before it goes live.
+
+- Site: `docs/` (GitHub Pages, no build step)
+- Accounts and adverts: Firebase Authentication and Firestore (`firestore.rules`)
+- Photos, proofs of payment and email alerts: Google Drive through `apps-script/Code.gs`
+- Design decisions: `design/`
+
+`source_data/` holds private business papers and is never committed.
+
+## Work on it locally
+
+Needs Node, the Firebase CLI, Java 21 and Chrome.
+
+```
+npm install
+npm test             # prices, expiry, filters, phone numbers
+npm run test:rules   # who may read and change what
+npm run test:e2e     # full journey in a real browser
+npm run dev          # http://localhost:5055, admin boss@example.com / secret123
+```
+
+## Go live
+
+1. **Firebase**: create the project `ideal-prime-automotive` and a Firestore database. Under Authentication, turn on Email/Password and Google, and add `fmsabisai.github.io` to the authorised domains.
+2. Run `firebase deploy --only firestore --project ideal-prime-automotive`.
+3. Put the web app config in `docs/js/config.js`, and its `apiKey` in `apps-script/Code.gs`.
+4. **Admin**: in the Firestore console add a document to `admins` whose ID is the admin's email in small letters. Keep that address out of this repo.
+5. **Drive**: at script.google.com create a project with `Code.gs` and `appsscript.json`. Run `setup` once, set the script property `ADMIN_EMAIL`, then Deploy > New deployment > Web app (execute as me, access anyone). Put the `/exec` address in `PHOTO_API` in `docs/js/config.js`.
+6. **GitHub**: push, then Settings > Pages > branch `main`, folder `/docs`.
+7. **The admin must log in once before any seller pays.** That first login saves the prices that payments are checked against. Then check the wallet number and prices under Admin > Prices and payment details.
+
+After changing `Code.gs`, use Manage deployments > Edit > New version so the address stays the same.
+
+## Limits to know
+
+- Browse loads the newest 400 live cars.
+- Free Firebase allows about 50 000 database reads a day. One new visitor uses roughly one read per live car.
+- Personal Google accounts can send about 100 alert emails a day.

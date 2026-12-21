@@ -1,0 +1,113 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    // An unverified email proves nothing: anyone could register with the admin's address.
+    function isAdmin() {
+      return signedIn() && request.auth.token.email_verified == true
+        && exists(/databases/$(database)/documents/admins/$(request.auth.token.email));
+    }
+    function str(v, max) { return v is string && v.size() <= max; }
+    function photoLimit(pkg) { return pkg == 'premium' ? 12 : 6; }
+
+    match /admins/{email} {
+      allow get: if signedIn() && request.auth.token.email == email;
+      allow write: if false;   // set in the Firebase console only
+    }
+
+    match /settings/public {
+      allow get: if true;
+      allow write: if isAdmin()
+        && request.resource.data.packages.standard.price is int && request.resource.data.packages.standard.price > 0
+        && request.resource.data.packages.premium.price is int && request.resource.data.packages.premium.price > 0;
+    }
+
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name','phone','whatsapp','town','sellerType','email','createdAt','updatedAt'])
+        && str(request.resource.data.name, 80) && str(request.resource.data.phone, 25)
+        && str(request.resource.data.whatsapp, 25) && str(request.resource.data.town, 40)
+        && request.resource.data.sellerType in ['Private seller', 'Dealer']
+        && request.resource.data.email == request.auth.token.email;
+    }
+
+    function carShape(d) {
+      return d.keys().hasOnly(['ownerUid','sellerName','sellerType','phone','whatsapp','make','model','year','price','negotiable',
+            'mileage','gearbox','fuel','body','colour','town','description','photos','package','status','creditWeeks',
+            'publishedAt','expiresAt','rejectReason','createdAt','updatedAt'])
+        && str(d.sellerName, 80) && str(d.sellerType, 20) && str(d.phone, 25) && str(d.whatsapp, 25)
+        && str(d.make, 40) && str(d.model, 60) && d.year is int && d.mileage is int && d.mileage >= 0
+        && d.price is int && d.price > 0 && d.negotiable is bool
+        && str(d.gearbox, 20) && str(d.fuel, 20) && str(d.body, 40) && str(d.colour, 30) && str(d.town, 40)
+        && str(d.description, 3000)
+        && d.photos is list && d.photos.size() <= photoLimit(d.package) && d.package in ['standard','premium'];
+    }
+    // Only the admin may touch time, credit or the review outcome.
+    function sellerKeepsPaidFields() {
+      let a = resource.data; let b = request.resource.data;
+      return b.ownerUid == a.ownerUid && b.creditWeeks == a.creditWeeks && b.expiresAt == a.expiresAt
+        && b.publishedAt == a.publishedAt && b.createdAt == a.createdAt
+        && (b.package == a.package || (a.creditWeeks == 0 && a.expiresAt == null));
+    }
+    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+
+    match /listings/{id} {
+      allow read: if resource.data.status in ['live','sold']
+        || (signedIn() && resource.data.ownerUid == request.auth.uid) || isAdmin();
+      allow create: if signedIn() && carShape(request.resource.data)
+        && request.resource.data.ownerUid == request.auth.uid && request.resource.data.status == 'draft'
+        && request.resource.data.creditWeeks == 0 && request.resource.data.expiresAt == null
+        && request.resource.data.publishedAt == null && request.resource.data.rejectReason == '';
+      allow update: if signedIn() && resource.data.ownerUid == request.auth.uid
+        && carShape(request.resource.data) && sellerKeepsPaidFields()
+        && (request.resource.data.status == 'draft'
+          || (request.resource.data.status == 'pending' && request.resource.data.photos.size() > 0)
+          || (resource.data.status == 'live' && request.resource.data.status == 'live' && changed().hasOnly(['price','updatedAt']))
+          || (resource.data.status == 'live' && request.resource.data.status == 'sold' && changed().hasOnly(['status','updatedAt'])));
+      // The admin reviews; the admin does not rewrite a seller's car, and cannot publish without paid time.
+      allow update: if isAdmin()
+        && changed().hasOnly(['status','creditWeeks','expiresAt','publishedAt','rejectReason','package','updatedAt'])
+        && request.resource.data.creditWeeks is int && request.resource.data.creditWeeks >= 0
+        && request.resource.data.package in ['standard','premium']
+        && (request.resource.data.status != 'live'
+            || (request.resource.data.expiresAt is timestamp && request.resource.data.expiresAt > request.time));
+      allow delete: if (signedIn() && resource.data.ownerUid == request.auth.uid) || isAdmin();
+    }
+
+    // Small cover pictures. They cannot be swapped while the advert is live.
+    match /thumbs/{id} {
+      allow get: if true;
+      allow create, update: if signedIn() && request.resource.data.keys().hasOnly(['data'])
+        && str(request.resource.data.data, 90000)
+        && request.resource.data.data.matches('data:image/jpeg;base64,[A-Za-z0-9+/=]+')
+        && getAfter(/databases/$(database)/documents/listings/$(id)).data.ownerUid == request.auth.uid
+        && getAfter(/databases/$(database)/documents/listings/$(id)).data.status in ['draft','pending'];
+      allow delete: if signedIn() && (isAdmin()
+        || get(/databases/$(database)/documents/listings/$(id)).data.ownerUid == request.auth.uid);
+    }
+
+    match /payments/{id} {
+      function car() { return get(/databases/$(database)/documents/listings/$(request.resource.data.listingId)).data; }
+      function prices() { return get(/databases/$(database)/documents/settings/public).data.packages; }
+      allow read: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['listingId','uid','email','title','package','weeks','amount','method','payerRef','proofId','status','reason','createdAt'])
+        && request.resource.data.uid == request.auth.uid && request.resource.data.email == request.auth.token.email
+        && request.resource.data.status == 'submitted' && request.resource.data.reason == ''
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.package in ['standard','premium']
+        && request.resource.data.weeks is int && request.resource.data.weeks >= 1 && request.resource.data.weeks <= 12
+        && request.resource.data.amount == request.resource.data.weeks * prices()[request.resource.data.package].price
+        && str(request.resource.data.method, 60) && str(request.resource.data.payerRef, 120) && str(request.resource.data.title, 120)
+        && str(request.resource.data.proofId, 100) && request.resource.data.proofId.size() > 0
+        && request.resource.data.listingId is string && car().ownerUid == request.auth.uid
+        && car().photos.size() <= photoLimit(request.resource.data.package);
+      // Each payment can be decided once, so it can never be credited twice.
+      allow update: if isAdmin() && resource.data.status == 'submitted'
+        && request.resource.data.status in ['confirmed','rejected']
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reason','reviewedAt','reviewedBy']);
+      allow delete: if false;
+    }
+  }
+}
