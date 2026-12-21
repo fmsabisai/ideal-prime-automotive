@@ -49,7 +49,7 @@ const box = {
 vm.createContext(box);
 vm.runInContext(readFileSync('apps-script/Code.gs', 'utf8'), box);
 
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 export const server = http.createServer((q, r) => {
   const path = decodeURIComponent(q.url.split('?')[0]);
   if (path === '/photo-api') {

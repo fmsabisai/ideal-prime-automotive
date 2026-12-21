@@ -1,6 +1,6 @@
 // Full journey in a real browser: register, post, pay, approve, find, contact, edit, sell.
 import assert from 'node:assert/strict';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import { server, seed, files, mails } from './dev-server.js';
 
@@ -39,7 +39,7 @@ try {
   await a.getByText('Nothing to check').waitFor(); step('admin logs in first');
 
   // Seller registers and is sent on to the form they wanted
-  await s.go('sell/new'); await s.waitForURL(/login/); await s.getByText('Create an account').click();
+  await s.go('sell/new'); await s.waitForURL(/login/); await s.getByText('Create an account').click(); await s.getByRole('heading', { name: 'Create your account' }).waitFor();
   await s.getByLabel('Email').fill('anna@example.com'); await s.getByLabel('Password').fill('secret123');
   await s.getByRole('button', { name: 'Create account' }).click(); await s.getByText('Enter your name.').waitFor();
   await s.getByLabel('Your name or dealership').fill('Anna <b>Test</b>'); await s.getByLabel('Phone number').fill('081 234 5678'); await s.getByLabel('Town').selectOption('Oshakati');
@@ -86,7 +86,17 @@ try {
   await b.getByLabel('Top price').selectOption('200000'); await b.getByText('No cars match').waitFor(); await b.getByLabel('Top price').selectOption('400000'); await b.shot('07-browse'); await b.locator('.card').click();
   await b.getByRole('heading', { name: 'About this car' }).waitFor(); await b.shot('08-car');
   assert.match(await b.getByText('WhatsApp seller').getAttribute('href'), /wa\.me\/264812345678\?text=Hello/); assert.equal(await b.evaluate(() => window.hacked), undefined); assert.ok(await b.getByText('Anna <b>Test</b>').count()); step('buyer finds the car; WhatsApp link right; typed code stays text');
-  const ph = await open('phone', true); await ph.go(''); await ph.shot('09-home-phone'); await ph.go('cars'); await ph.shot('10-browse-phone'); await ph.go('car/' + id); await ph.shot('11-car-phone');
+  // Share box: real files of the right kind and shape
+  await b.getByRole('button', { name: 'Share this car' }).click();
+  for (const [name, ext, magic] of [['Picture', 'png', '89504e47'], ['GIF', 'gif', '47494638'], ['Video', 'mp4', '66747970']]) {
+    await b.getByRole('button', { name, exact: true }).click(); await b.locator('[data-save]:not([disabled])').waitFor({ timeout: 40000 });
+    const [dl] = await Promise.all([b.waitForEvent('download'), b.locator('[data-save]').click()]), file = `${OUT}/share.${ext}`; await dl.saveAs(file); const bytes = readFileSync(file);
+    assert.equal(dl.suggestedFilename(), '2019-toyota-hilux-2-8-gd-6.' + ext); assert.ok(bytes.subarray(0, 8).toString('hex').includes(magic), ext); assert.ok(bytes.length < 16e6, ext + ' is small enough for WhatsApp');
+    const size = await b.evaluate(async () => { const m = document.querySelector('.stage img, .stage video'); if (m.tagName === 'VIDEO') { while (m.readyState < 2) await new Promise(r => setTimeout(r, 50)); return [m.videoWidth, m.videoHeight, m.duration]; } await m.decode(); return [m.naturalWidth, m.naturalHeight]; });
+    assert.equal(size[1] / size[0], 16 / 9); step(`share ${ext}: ${size.map(v => +v.toFixed(1)).join(' x ')}, ${(bytes.length / 1e6).toFixed(2)} MB`);
+  }
+  await b.screenshot({ path: `${OUT}/16-share.png` }); await b.getByRole('button', { name: 'Close' }).click(); await b.locator('dialog').waitFor({ state: 'detached' });
+  const ph = await open('phone', true); await ph.go(''); await ph.shot('09-home-phone'); await ph.go('cars'); await ph.shot('10-browse-phone'); await ph.go('car/' + id); await ph.shot('11-car-phone'); await ph.getByRole('button', { name: 'Share this car' }).click(); await ph.locator('.stage img').waitFor(); await ph.waitForTimeout(400); await ph.screenshot({ path: `${OUT}/17-share-phone.png` });
 
   // Live seller actions
   await s.go('my-cars'); await s.getByText('14 days left').waitFor(); await s.getByText('Change price').click(); await s.getByLabel('New price in N$').fill('370000'); await s.getByRole('button', { name: 'Save price' }).click(); await s.getByText('N$370 000').waitFor(); await chip(s, 'Live');

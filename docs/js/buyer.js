@@ -1,5 +1,5 @@
 // Pages anyone can open without an account.
-import { html, $, $$, put, card, photo, field, input, select, options, date, values, toast } from './ui.js';
+import { html, $, $$, put, card, photo, field, input, select, options, date, values, busy } from './ui.js';
 import { S, liveCars, getCar } from './data.js';
 import { MAKES, TOWNS, BODIES, FUELS, GEARS, PHOTO_LIMIT, applyFilters, statusOf, carTitle, money, group, waLink, telLink, intlPhone, ms } from './logic.js';
 
@@ -87,7 +87,7 @@ export async function car(el, [id]) {
       <div class="contact"><p><b>${l.sellerName}</b> · ${l.sellerType}</p>
         ${intlPhone(l.whatsapp || l.phone) && html`<a class="btn wa" href="${waLink(l.whatsapp || l.phone, hi)}" target="_blank" rel="noopener">WhatsApp seller</a>`}
         <a class="btn quiet" href="${telLink(l.phone)}">Call ${l.phone}</a></div>
-      <p class="acts"><button class="link" id="share">Share this car</button><a href="${waLink(S.settings.contactPhone, 'I want to report this advert: ' + url)}" target="_blank" rel="noopener">Report this advert</a></p></div>
+      ${st === 'live' && html`<button class="btn quiet full" id="share">Share this car</button>`}<p class="acts"><a href="${waLink(S.settings.contactPhone, 'I want to report this advert: ' + url)}" target="_blank" rel="noopener">Report this advert</a></p></div>
     <div class="about">${l.description && html`<h2>About this car</h2><p class="desc">${l.description}</p>`}
       <h2>Buy safely</h2><ul><li>See and drive the car before you pay anything.</li><li>Check that the registration papers and the seller’s ID match.</li><li>Meet in a public place, and do not send a deposit to hold a car you have not seen.</li></ul>
       ${ms(l.publishedAt) > 0 && html`<p class="meta">Advertised ${date(ms(l.publishedAt))}</p>`}</div></div>`);
@@ -97,10 +97,8 @@ export async function car(el, [id]) {
     $$('.strip button', el).forEach(x => x.toggleAttribute('aria-current', x === b)); b.setAttribute('aria-current', 'true');
   }; });
   big.onclick = () => (document.fullscreenElement ? document.exitFullscreen() : big.requestFullscreen?.())?.catch?.(() => {});
-  $('#share', el).onclick = async () => {
-    try { if (navigator.share) await navigator.share({ title: t, text: `${t}, ${money(l.price)}`, url }); else { await navigator.clipboard.writeText(url); toast('Link copied.'); } }
-    catch (e) { if (e.name !== 'AbortError') toast('Copy the address from your browser to share it.', true); }
-  };
+  const share = $('#share', el);
+  if (share) share.onclick = () => busy(share, 'Opening…', async () => (await import('./share.js')).openShare(l, url));
   return t;
 }
 
