@@ -186,13 +186,13 @@ export const getProof = fileId => drive({ action: 'proof', fileId });
 export const notify = (kind, id) => { drive({ action: 'notify', kind, id }).catch(e => console.warn('No email sent:', e.message)); };
 
 let logo;
-/** Draws the company logo, small and only just visible, into the picture itself, so every copy of it carries the logo. */
+/** Draws the company logo, small and only just visible, into the bottom right corner of the picture itself, so every copy of it carries the logo. */
 async function stamp(x, w, h) {
   logo ||= new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => { logo = null; no(new Error('The logo for your photos did not load. Check your connection and add the photo again.')); }; i.src = 'icons/mark-white.png'; });
-  const m = await logo, lw = Math.min(w * .34, h * .34 * m.width / m.height), lh = lw * m.height / m.width;
+  const m = await logo, lw = Math.min(w * .272, h * .272 * m.width / m.height), lh = lw * m.height / m.width, gap = Math.min(w, h) * .03;
   x.save(); x.globalAlpha = .09; x.imageSmoothingQuality = 'high';
   x.shadowColor = 'rgba(0, 0, 0, .75)'; x.shadowBlur = lw * .012; // gives the white logo a faint edge on a white car
-  x.drawImage(m, (w - lw) / 2, (h - lh) / 2, lw, lh); x.restore();
+  x.drawImage(m, w - lw - gap, h - lh - gap, lw, lh); x.restore();
 }
 /** Resizes a photo in the browser so uploads stay small on mobile data. Returns a JPEG data URL. */
 export async function shrink(file, max, quality, withLogo = false) {
