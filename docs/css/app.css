@@ -51,7 +51,7 @@ a { color: var(--red); text-underline-offset: 3px; }
 .pill { display: inline-flex; align-items: center; gap: .5rem; min-height: 44px; padding: .5rem 1.05rem; border-radius: 999px; background: #26262a; color: #fff; font-weight: 600; font-size: .95rem; line-height: 1.2; text-decoration: none; transition: background .15s; } .pill:hover { background: #3a3a40; } .pill.wa { background: var(--wa); } .pill.wa:hover { background: #096433; } .pill.ig { background: linear-gradient(100deg, #6a2fc4, #c1276d 55%, #c9341f); } .pill.ig:hover { filter: brightness(.88); }
 .pill svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; } .foot-nav .pill { background: none; box-shadow: inset 0 0 0 1px #4a4a50; font-weight: 500; } .foot-nav .pill:hover { background: #26262a; } .foot .pill:focus-visible { border-radius: 999px; }
 @media (max-width: 420px) { .sellband dl { gap: .5rem; } .sellband dl > div { padding: .75rem .6rem; } .sellband b { font-size: 1.25rem; } .foot-brand img { width: 64px; } .pill { padding: .5rem .7rem; } }
-@media (min-width: 900px) { .foot { padding: 1.75rem 2rem; } .foot-top { display: flex; align-items: center; justify-content: space-between; } }
+@media (min-width: 900px) { .foot { padding: 1.75rem 2rem; } .foot-top { display: flex; align-items: center; justify-content: space-between; } .foot-brand { flex: none; } .foot-top ul { justify-content: flex-end; } }
 
 /* home */
 .hero { background: var(--ink); color: #fff; padding: 1.5rem 0 2.25rem; border-top: 1px solid #2c2c30; }
